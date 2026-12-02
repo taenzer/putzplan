@@ -1,0 +1,279 @@
+import { randomBytes } from "node:crypto";
+import { and, asc, eq, isNull } from "drizzle-orm";
+import { IANAZone } from "luxon";
+import { firstRoundStart, ROUND_LENGTHS_WEEKS } from "@/domain/schedule";
+import type { Db, Executor } from "../db";
+import {
+  accounts,
+  events,
+  households,
+  invites,
+  memberships,
+  roundBlocks,
+  roundItems,
+  sessions,
+  users,
+} from "../db/schema";
+import { AppError, requireText } from "../errors";
+import { requireAdmin, requireMember } from "./access";
+import { currentRound, scheduleOf, settingsOf } from "./rounds";
+
+const INVITE_VALIDITY_MS = 7 * 24 * 60 * 60 * 1000;
+
+export async function createHousehold(db: Db, input: { userId: string; name: string; now?: Date }): Promise<string> {
+  const name = requireText(input.name, 60);
+  const now = input.now ?? new Date();
+  return db.transaction(async (tx) => {
+    const [household] = await tx.insert(households).values({ name, createdAt: now }).returning();
+    await tx.insert(memberships).values({ householdId: household.id, userId: input.userId, role: "admin", joinedAt: now });
+    return household.id;
+  });
+}
+
+/** Households the user is an active member of, in join order. */
+export async function listHouseholdsForUser(db: Executor, userId: string) {
+  return db
+    .select({ id: households.id, name: households.name, role: memberships.role })
+    .from(memberships)
+    .innerJoin(households, eq(households.id, memberships.householdId))
+    .where(and(eq(memberships.userId, userId), isNull(memberships.leftAt)))
+    .orderBy(asc(memberships.joinedAt));
+}
+
+export async function getHousehold(db: Executor, householdId: string) {
+  const [household] = await db.select().from(households).where(eq(households.id, householdId));
+  if (!household) throw new AppError("not_found");
+  return household;
+}
+
+// ---------------------------------------------------------------------------
+// Invitations
+// ---------------------------------------------------------------------------
+
+function newToken(): string {
+  return randomBytes(18).toString("base64url");
+}
+
+/** Returns the valid invite of a household, creating one if needed (admin only). */
+export async function getOrCreateInvite(db: Db, input: { userId: string; householdId: string; now?: Date }) {
+  const now = input.now ?? new Date();
+  await requireAdmin(db, input.householdId, input.userId);
+  const [existing] = await db.select().from(invites).where(eq(invites.householdId, input.householdId));
+  if (existing && existing.expiresAt > now) return existing;
+  return regenerateInvite(db, input);
+}
+
+/** Creates a fresh invite link; the previous one becomes invalid. */
+export async function regenerateInvite(db: Db, input: { userId: string; householdId: string; now?: Date }) {
+  const now = input.now ?? new Date();
+  await requireAdmin(db, input.householdId, input.userId);
+  const values = {
+    householdId: input.householdId,
+    token: newToken(),
+    expiresAt: new Date(now.getTime() + INVITE_VALIDITY_MS),
+    createdBy: input.userId,
+    createdAt: now,
+  };
+  const [invite] = await db
+    .insert(invites)
+    .values(values)
+    .onConflictDoUpdate({ target: invites.householdId, set: values })
+    .returning();
+  return invite;
+}
+
+export async function findInvite(db: Executor, token: string, now = new Date()) {
+  const [row] = await db
+    .select({ householdId: invites.householdId, expiresAt: invites.expiresAt, householdName: households.name })
+    .from(invites)
+    .innerJoin(households, eq(households.id, invites.householdId))
+    .where(eq(invites.token, token));
+  if (!row || row.expiresAt <= now) return null;
+  return row;
+}
+
+/** Join a household via invite link. New members enter the rotation next round. */
+export async function joinHousehold(db: Db, input: { userId: string; token: string; now?: Date }): Promise<string> {
+  const now = input.now ?? new Date();
+  return db.transaction(async (tx) => {
+    const invite = await findInvite(tx, input.token, now);
+    if (!invite) throw new AppError("invite_invalid");
+    const [existing] = await tx
+      .select()
+      .from(memberships)
+      .where(
+        and(
+          eq(memberships.householdId, invite.householdId),
+          eq(memberships.userId, input.userId),
+          isNull(memberships.leftAt),
+        ),
+      );
+    if (!existing) {
+      await tx
+        .insert(memberships)
+        .values({ householdId: invite.householdId, userId: input.userId, role: "member", joinedAt: now });
+    }
+    return invite.householdId;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Leaving, removing, admin role
+// ---------------------------------------------------------------------------
+
+/** Open items of a leaving member become orphaned (SPEC §4). */
+async function orphanOpenItems(db: Executor, householdId: string, userId: string, actorId: string, now: Date) {
+  const round = await currentRound(db, householdId);
+  if (!round) return;
+  const orphaned = await db
+    .update(roundItems)
+    .set({ responsibleId: null })
+    .where(and(eq(roundItems.roundId, round.id), eq(roundItems.responsibleId, userId), isNull(roundItems.completedAt)))
+    .returning({ id: roundItems.id });
+  await db
+    .update(roundBlocks)
+    .set({ holderId: null })
+    .where(and(eq(roundBlocks.roundId, round.id), eq(roundBlocks.holderId, userId)));
+  await db.insert(events).values({
+    householdId,
+    roundId: round.id,
+    actorId,
+    type: "orphaned",
+    payload: { userId, itemIds: orphaned.map((o) => o.id) },
+    createdAt: now,
+  });
+}
+
+async function endMembership(db: Executor, membershipId: string, now: Date) {
+  await db.update(memberships).set({ leftAt: now }).where(eq(memberships.id, membershipId));
+}
+
+export async function leaveHousehold(db: Db, input: { userId: string; householdId: string; now?: Date }) {
+  const now = input.now ?? new Date();
+  await db.transaction(async (tx) => {
+    const membership = await requireMember(tx, input.householdId, input.userId);
+    if (membership.role === "admin") throw new AppError("admin_cannot_leave");
+    await endMembership(tx, membership.id, now);
+    await orphanOpenItems(tx, input.householdId, input.userId, input.userId, now);
+  });
+}
+
+export async function removeMember(
+  db: Db,
+  input: { userId: string; householdId: string; memberUserId: string; now?: Date },
+) {
+  const now = input.now ?? new Date();
+  if (input.memberUserId === input.userId) throw new AppError("cannot_remove_self");
+  await db.transaction(async (tx) => {
+    await requireAdmin(tx, input.householdId, input.userId);
+    const membership = await requireMember(tx, input.householdId, input.memberUserId);
+    await endMembership(tx, membership.id, now);
+    await orphanOpenItems(tx, input.householdId, input.memberUserId, input.userId, now);
+  });
+}
+
+export async function transferAdmin(db: Db, input: { userId: string; householdId: string; toUserId: string }) {
+  if (input.toUserId === input.userId) throw new AppError("invalid_target");
+  await db.transaction(async (tx) => {
+    const admin = await requireAdmin(tx, input.householdId, input.userId);
+    const target = await requireMember(tx, input.householdId, input.toUserId).catch(() => {
+      throw new AppError("invalid_target");
+    });
+    await tx.update(memberships).set({ role: "member" }).where(eq(memberships.id, admin.id));
+    await tx.update(memberships).set({ role: "admin" }).where(eq(memberships.id, target.id));
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Settings & plan start
+// ---------------------------------------------------------------------------
+
+export interface SettingsInput {
+  name: string;
+  timezone: string;
+  roundLengthWeeks: number;
+  startWeekday: number;
+  fairnessThreshold: number;
+}
+
+export async function updateSettings(
+  db: Db,
+  input: { userId: string; householdId: string; settings: SettingsInput; now?: Date },
+) {
+  const { settings } = input;
+  const name = requireText(settings.name, 60);
+  if (!IANAZone.isValidZone(settings.timezone)) throw new AppError("invalid_input");
+  if (!(ROUND_LENGTHS_WEEKS as readonly number[]).includes(settings.roundLengthWeeks)) throw new AppError("invalid_input");
+  if (!Number.isInteger(settings.startWeekday) || settings.startWeekday < 1 || settings.startWeekday > 7) {
+    throw new AppError("invalid_input");
+  }
+  if (!Number.isInteger(settings.fairnessThreshold) || settings.fairnessThreshold < 1 || settings.fairnessThreshold > 20) {
+    throw new AppError("invalid_input");
+  }
+  await requireAdmin(db, input.householdId, input.userId);
+  await db
+    .update(households)
+    .set({
+      name,
+      timezone: settings.timezone,
+      roundLengthWeeks: settings.roundLengthWeeks,
+      startWeekday: settings.startWeekday,
+      fairnessThreshold: settings.fairnessThreshold,
+      settingsUpdatedAt: input.now ?? new Date(),
+    })
+    .where(eq(households.id, input.householdId));
+}
+
+/** "Start plan": the first round begins on the next start weekday (SPEC §6.1). */
+export async function startPlan(db: Db, input: { userId: string; householdId: string; now?: Date }) {
+  const now = input.now ?? new Date();
+  await db.transaction(async (tx) => {
+    await requireAdmin(tx, input.householdId, input.userId);
+    const [household] = await tx.select().from(households).where(eq(households.id, input.householdId)).for("update");
+    if (household.planStartedAt) throw new AppError("plan_already_started");
+    await tx
+      .update(households)
+      .set({ planStartedAt: now, firstRoundStartsAt: firstRoundStart(now, scheduleOf(settingsOf(household))) })
+      .where(eq(households.id, household.id));
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Account
+// ---------------------------------------------------------------------------
+
+export async function updateDisplayName(db: Db, input: { userId: string; name: string }) {
+  const name = requireText(input.name, 40);
+  await db.update(users).set({ name }).where(eq(users.id, input.userId));
+}
+
+/**
+ * Deletes the account: history stays, but the user is anonymised (SPEC §4).
+ * An admin has to transfer the role first unless they are the only member.
+ */
+export async function deleteAccount(db: Db, input: { userId: string; now?: Date }) {
+  const now = input.now ?? new Date();
+  await db.transaction(async (tx) => {
+    const active = await tx
+      .select()
+      .from(memberships)
+      .where(and(eq(memberships.userId, input.userId), isNull(memberships.leftAt)));
+    for (const membership of active) {
+      if (membership.role === "admin") {
+        const others = await tx
+          .select({ id: memberships.id })
+          .from(memberships)
+          .where(and(eq(memberships.householdId, membership.householdId), isNull(memberships.leftAt)));
+        if (others.length > 1) throw new AppError("admin_cannot_leave");
+      }
+      await endMembership(tx, membership.id, now);
+      await orphanOpenItems(tx, membership.householdId, input.userId, input.userId, now);
+    }
+    await tx.delete(sessions).where(eq(sessions.userId, input.userId));
+    await tx.delete(accounts).where(eq(accounts.userId, input.userId));
+    await tx
+      .update(users)
+      .set({ name: null, email: null, image: null, emailVerified: null, deletedAt: now })
+      .where(eq(users.id, input.userId));
+  });
+}

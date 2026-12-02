@@ -1,0 +1,409 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { DateTime } from "luxon";
+import { createUser, hasTestDb, resetDb, testDb } from "@/test/db";
+import { events, notifications, roundBlocks, roundItems, roundMembers, rounds } from "../db/schema";
+import { loadHouseholdView, loadPreview, loadRecap } from "../queries/household-view";
+import { createBlock, createTask, updateTask } from "./config";
+import { addComment, deleteComment, editComment } from "./comments";
+import { handOver, rejectHandover } from "./handovers";
+import {
+  createHousehold,
+  getOrCreateInvite,
+  joinHousehold,
+  leaveHousehold,
+  regenerateInvite,
+  startPlan,
+} from "./households";
+import { checkItem, complainItem, uncheckItem } from "./items";
+import { addPause, removePause } from "./pauses";
+import { advanceRounds, currentRound, latestRound } from "./rounds";
+
+const TZ = "Europe/Berlin";
+const berlin = (iso: string) => DateTime.fromISO(iso, { zone: TZ }).toJSDate();
+
+const T0 = berlin("2026-12-02T12:00"); // Wednesday
+const R1 = berlin("2026-12-07T10:00"); // inside round 1 (Mon 7.12.–14.12.)
+const R2 = berlin("2026-12-14T10:00");
+const R3 = berlin("2026-12-21T10:00");
+const R4 = berlin("2026-12-28T10:00");
+
+describe.skipIf(!hasTestDb)("household flow (integration)", () => {
+  const db = testDb();
+  let A: string, B: string, C: string, household: string;
+
+  async function setup() {
+    A = await createUser(db, "Anna");
+    B = await createUser(db, "Ben");
+    C = await createUser(db, "Cleo");
+    household = await createHousehold(db, { userId: A, name: "WG", now: T0 });
+    const invite = await getOrCreateInvite(db, { userId: A, householdId: household, now: T0 });
+    await joinHousehold(db, { userId: B, token: invite.token, now: T0 });
+    await joinHousehold(db, { userId: C, token: invite.token, now: T0 });
+
+    const kitchen = await createBlock(db, { userId: A, householdId: household, name: "Küche" });
+    await createTask(db, { userId: A, blockId: kitchen, name: "Spülen" });
+    await createTask(db, { userId: A, blockId: kitchen, name: "Herd" });
+    const bath = await createBlock(db, { userId: A, householdId: household, name: "Bad" });
+    const shower = await createTask(db, { userId: A, blockId: bath, name: "Dusche" });
+    await createTask(db, { userId: A, blockId: bath, parentTaskId: shower, name: "Fliesen" });
+    await createTask(db, { userId: A, blockId: bath, parentTaskId: shower, name: "Abfluss", intervalRounds: 4 });
+    await createTask(db, { userId: A, blockId: bath, name: "Waschbecken" });
+    const hall = await createBlock(db, { userId: A, householdId: household, name: "Flur" });
+    await createTask(db, { userId: A, blockId: hall, name: "Saugen" });
+    const windows = await createBlock(db, { userId: A, householdId: household, name: "Fenster" });
+    await createTask(db, { userId: A, blockId: windows, name: "Fenster putzen", intervalRounds: 3 });
+
+    await startPlan(db, { userId: A, householdId: household, now: T0 });
+  }
+
+  async function itemsOf(roundId: string) {
+    return db.select().from(roundItems).where(eq(roundItems.roundId, roundId));
+  }
+  async function item(roundId: string, name: string) {
+    const [row] = await db
+      .select()
+      .from(roundItems)
+      .where(and(eq(roundItems.roundId, roundId), eq(roundItems.name, name)));
+    return row;
+  }
+  async function block(roundId: string, name: string) {
+    const [row] = await db
+      .select()
+      .from(roundBlocks)
+      .where(and(eq(roundBlocks.roundId, roundId), eq(roundBlocks.name, name)));
+    return row;
+  }
+  async function advanceTo(now: Date) {
+    await advanceRounds(db, household, now);
+    return (await currentRound(db, household))!;
+  }
+  /** Checks off every open leaf of a round as its responsible person, except the given names. */
+  async function completeAll(roundId: string, now: Date, except: string[] = []) {
+    for (const leaf of await itemsOf(roundId)) {
+      if (!leaf.isLeaf || leaf.completedAt || except.includes(leaf.name)) continue;
+      await checkItem(db, { userId: leaf.responsibleId ?? A, itemId: leaf.id, now });
+    }
+  }
+  const expectError = (promise: Promise<unknown>, code: string) =>
+    expect(promise).rejects.toMatchObject({ code });
+
+  beforeEach(async () => {
+    await resetDb(db);
+    await setup();
+  });
+
+  it("starts the first round on the next start weekday and distributes all blocks", async () => {
+    await advanceRounds(db, household, T0);
+    expect(await latestRound(db, household)).toBeUndefined();
+
+    const round = await advanceTo(R1);
+    expect(round.seq).toBe(1);
+    expect(round.activeSeq).toBe(1);
+    expect(round.startsAt).toEqual(berlin("2026-12-07T00:00"));
+    expect(round.endsAt).toEqual(berlin("2026-12-14T00:00"));
+
+    const assigned = await db.select().from(roundBlocks).where(eq(roundBlocks.roundId, round.id));
+    expect(assigned.map((b) => b.name).sort()).toEqual(["Bad", "Fenster", "Flur", "Küche"]);
+    const perMember = new Map<string, number>();
+    for (const b of assigned) perMember.set(b.assignedUserId!, (perMember.get(b.assignedUserId!) ?? 0) + 1);
+    expect([...perMember.values()].sort()).toEqual([1, 1, 2]);
+
+    // Containers and subtasks inherit the assignee.
+    const bath = await block(round.id, "Bad");
+    expect((await item(round.id, "Abfluss")).responsibleId).toBe(bath.assignedUserId);
+    expect((await item(round.id, "Dusche")).isLeaf).toBe(false);
+
+    // Idempotent.
+    await advanceRounds(db, household, R1);
+    expect((await db.select().from(rounds).where(eq(rounds.householdId, household))).length).toBe(1);
+  });
+
+  it("supports checking off, helping out, undo and complaints", async () => {
+    const round = await advanceTo(R1);
+    const holder = (await block(round.id, "Bad")).holderId!;
+    const helper = [A, B, C].find((u) => u !== holder)!;
+    const tiles = await item(round.id, "Fliesen");
+    const drain = await item(round.id, "Abfluss");
+
+    await checkItem(db, { userId: holder, itemId: tiles.id, now: R1 });
+    await checkItem(db, { userId: helper, itemId: drain.id, now: R1 });
+    expect((await item(round.id, "Dusche")).completedAt).toEqual(R1);
+    await expectError(checkItem(db, { userId: helper, itemId: drain.id, now: R1 }), "already_completed");
+    await expectError(checkItem(db, { userId: A, itemId: (await item(round.id, "Dusche")).id, now: R1 }), "not_leaf");
+
+    // Only own check-offs can be undone; the container reopens.
+    await expectError(uncheckItem(db, { userId: holder, itemId: drain.id, now: R1 }), "not_own_check");
+    await uncheckItem(db, { userId: helper, itemId: drain.id, now: R1 });
+    expect((await item(round.id, "Dusche")).completedAt).toBeNull();
+
+    // Complaints reopen someone else's check-off and notify.
+    await checkItem(db, { userId: helper, itemId: drain.id, now: R1 });
+    await expectError(complainItem(db, { userId: helper, itemId: drain.id, reason: "x", now: R1 }), "own_check");
+    await expectError(complainItem(db, { userId: holder, itemId: drain.id, reason: "  ", now: R1 }), "invalid_input");
+    await complainItem(db, { userId: holder, itemId: drain.id, reason: "Haare im Abfluss", now: R1 });
+    const reopened = await item(round.id, "Abfluss");
+    expect(reopened.completedAt).toBeNull();
+    expect(reopened.responsibleId).toBe(holder);
+    const notes = await db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.userId, helper), eq(notifications.type, "complaint")));
+    expect(notes).toHaveLength(1);
+
+    const log = await db.select().from(events).where(eq(events.roundId, round.id));
+    expect(log.map((e) => e.type)).toEqual(
+      expect.arrayContaining(["checked", "container_completed", "unchecked", "container_reopened", "complained"]),
+    );
+  });
+
+  it("hands over with inheritance and supports rejection", async () => {
+    const round = await advanceTo(R1);
+    const bath = await block(round.id, "Bad");
+    const from = bath.holderId!;
+    const to = [A, B, C].find((u) => u !== from)!;
+    const shower = await item(round.id, "Dusche");
+    const tiles = await item(round.id, "Fliesen");
+    await checkItem(db, { userId: from, itemId: tiles.id, now: R1 });
+
+    await expectError(
+      handOver(db, { userId: from, roundBlockId: bath.id, itemId: shower.id, toUserId: to, reason: "", now: R1 }),
+      "invalid_input",
+    );
+    await expectError(
+      handOver(db, { userId: from, roundBlockId: bath.id, itemId: shower.id, toUserId: from, reason: "x", now: R1 }),
+      "invalid_target",
+    );
+    await expectError(
+      handOver(db, { userId: to, roundBlockId: bath.id, itemId: shower.id, toUserId: from, reason: "x", now: R1 }),
+      "not_responsible",
+    );
+
+    const handoverId = await handOver(db, {
+      userId: from,
+      roundBlockId: bath.id,
+      itemId: shower.id,
+      toUserId: to,
+      reason: "Bin am Wochenende weg",
+      now: R1,
+    });
+    expect((await item(round.id, "Dusche")).responsibleId).toBe(to);
+    expect((await item(round.id, "Abfluss")).responsibleId).toBe(to);
+    expect((await item(round.id, "Fliesen")).responsibleId).toBe(from); // completed items stay
+    expect((await item(round.id, "Waschbecken")).responsibleId).toBe(from);
+    expect((await block(round.id, "Bad")).holderId).toBe(from);
+
+    await expectError(rejectHandover(db, { userId: from, handoverId, now: R1 }), "not_recipient");
+    await rejectHandover(db, { userId: to, handoverId, now: R1 });
+    expect((await item(round.id, "Dusche")).responsibleId).toBe(from);
+    expect((await item(round.id, "Abfluss")).responsibleId).toBe(from);
+    await expectError(rejectHandover(db, { userId: to, handoverId, now: R1 }), "already_rejected");
+
+    // Whole block, then a single subtask passed on by the new holder.
+    await handOver(db, { userId: from, roundBlockId: bath.id, toUserId: to, reason: "Krank", now: R1 });
+    expect((await block(round.id, "Bad")).holderId).toBe(to);
+    const third = [A, B, C].find((u) => u !== from && u !== to)!;
+    const drain = await item(round.id, "Abfluss");
+    await handOver(db, { userId: to, roundBlockId: bath.id, itemId: drain.id, toUserId: third, reason: "Tausch", now: R1 });
+    expect((await item(round.id, "Abfluss")).responsibleId).toBe(third);
+    expect((await item(round.id, "Dusche")).responsibleId).toBe(to);
+  });
+
+  it("closes rounds, expires open items, rotates and keeps intervals", async () => {
+    const r1 = await advanceTo(R1);
+    await completeAll(r1.id, R1, ["Herd"]);
+    const kitchenHolder1 = (await block(r1.id, "Küche")).assignedUserId;
+
+    const r2 = await advanceTo(R2);
+    expect(r2.seq).toBe(2);
+    const closed = (await db.select().from(rounds).where(eq(rounds.id, r1.id)))[0];
+    expect(closed.status).toBe("closed");
+    const expired = await db
+      .select()
+      .from(events)
+      .where(and(eq(events.roundId, r1.id), eq(events.type, "expired")));
+    expect(expired).toHaveLength(1);
+
+    const r2Blocks = (await db.select().from(roundBlocks).where(eq(roundBlocks.roundId, r2.id))).map((b) => b.name);
+    expect(r2Blocks.sort()).toEqual(["Bad", "Flur", "Küche"]); // windows not due
+    const r2Items = (await itemsOf(r2.id)).map((i) => i.name);
+    expect(r2Items).toContain("Herd"); // stays due until done
+    expect(r2Items).not.toContain("Abfluss"); // interval 4
+    expect((await block(r2.id, "Küche")).assignedUserId).not.toBe(kitchenHolder1);
+
+    // Recap of round 1.
+    const recap = await loadRecap(db, closed);
+    expect(recap.notDone.map((n) => n.path)).toEqual([["Küche", "Herd"]]);
+    expect(recap.notDone[0].responsibleId).toBe(kitchenHolder1);
+
+    // Windows (every 3 rounds) is due again in round 4.
+    await completeAll(r2.id, R2);
+    const r3 = await advanceTo(R3);
+    expect((await itemsOf(r3.id)).map((i) => i.name)).not.toContain("Fenster putzen");
+    await completeAll(r3.id, R3);
+    const r4 = await advanceTo(R4);
+    expect((await itemsOf(r4.id)).map((i) => i.name)).toContain("Fenster putzen");
+  });
+
+  it("catches up several rounds at once", async () => {
+    await advanceRounds(db, household, R4);
+    const all = await db.select().from(rounds).where(eq(rounds.householdId, household));
+    expect(all.map((r) => r.status).sort()).toEqual(["active", "closed", "closed", "closed"]);
+  });
+
+  it("respects member and household pauses", async () => {
+    await advanceTo(R1);
+    await expectError(
+      addPause(db, { actorId: C, householdId: household, targetUserId: C, fromDate: "2026-12-07", toDate: "2026-12-07", now: R1 }),
+      "pause_in_past",
+    );
+    await expectError(
+      addPause(db, { actorId: C, householdId: household, targetUserId: B, fromDate: "2026-12-14", toDate: "2026-12-14", now: R1 }),
+      "not_admin",
+    );
+    await addPause(db, { actorId: C, householdId: household, targetUserId: C, fromDate: "2026-12-14", toDate: "2026-12-14", now: R1 });
+    await addPause(db, { actorId: A, householdId: household, targetUserId: null, fromDate: "2026-12-21", toDate: "2026-12-21", now: R1 });
+
+    const r2 = await advanceTo(R2);
+    const members = await db.select().from(roundMembers).where(eq(roundMembers.roundId, r2.id));
+    expect(members.find((m) => m.userId === C)?.paused).toBe(true);
+    const holders = (await db.select().from(roundBlocks).where(eq(roundBlocks.roundId, r2.id))).map((b) => b.assignedUserId);
+    expect(holders).not.toContain(C);
+
+    // Paused people cannot receive handovers.
+    const someBlock = (await db.select().from(roundBlocks).where(eq(roundBlocks.roundId, r2.id)))[0];
+    await expectError(
+      handOver(db, { userId: someBlock.holderId!, roundBlockId: someBlock.id, toUserId: C, reason: "x", now: R2 }),
+      "invalid_target",
+    );
+
+    await advanceRounds(db, household, R3);
+    const r3 = (await latestRound(db, household))!;
+    expect(r3.status).toBe("paused");
+    expect(r3.activeSeq).toBeNull();
+    expect(await currentRound(db, household)).toBeUndefined();
+
+    const r4 = await advanceTo(R4);
+    expect(r4.activeSeq).toBe(3);
+  });
+
+  it("lets members remove the future part of their pause", async () => {
+    await advanceTo(R1);
+    const pauseId = await addPause(db, {
+      actorId: B,
+      householdId: household,
+      targetUserId: B,
+      fromDate: "2026-12-14",
+      toDate: "2026-12-28",
+      now: R1,
+    });
+    await advanceTo(R2);
+    await removePause(db, { actorId: B, pauseId, now: R2 });
+    const r3 = await advanceTo(R3);
+    const members = await db.select().from(roundMembers).where(eq(roundMembers.roundId, r3.id));
+    expect(members.find((m) => m.userId === B)?.paused).toBe(false);
+  });
+
+  it("orphans open items when someone leaves", async () => {
+    const round = await advanceTo(R1);
+    const own = (await itemsOf(round.id)).filter((i) => i.responsibleId === B);
+    expect(own.length).toBeGreaterThan(0);
+    await leaveHousehold(db, { userId: B, householdId: household, now: R1 });
+    for (const i of own) expect((await item(round.id, i.name)).responsibleId).toBeNull();
+    await expectError(leaveHousehold(db, { userId: A, householdId: household, now: R1 }), "admin_cannot_leave");
+
+    // Orphaned items can still be checked off by anyone.
+    const leaf = own.find((i) => i.isLeaf)!;
+    await checkItem(db, { userId: C, itemId: leaf.id, now: R1 });
+  });
+
+  it("applies configuration changes from the next round and shows a preview", async () => {
+    const r1 = await advanceTo(R1);
+    const balcony = await createBlock(db, { userId: A, householdId: household, name: "Balkon" });
+    await createTask(db, { userId: A, blockId: balcony, name: "Fegen" });
+    const spuelen = await item(r1.id, "Spülen");
+    await updateTask(db, { userId: A, taskId: spuelen.taskId, name: "Abwasch", intervalRounds: 1 });
+
+    expect((await db.select().from(roundBlocks).where(eq(roundBlocks.roundId, r1.id))).map((b) => b.name)).not.toContain(
+      "Balkon",
+    );
+    expect((await item(r1.id, "Spülen")).name).toBe("Spülen");
+
+    const preview = await loadPreview(db, household);
+    expect(preview!.startsAt).toEqual(r1.endsAt);
+    expect(preview!.blocks.map((b) => b.name)).toContain("Balkon");
+
+    const r2 = await advanceTo(R2);
+    expect((await db.select().from(roundBlocks).where(eq(roundBlocks.roundId, r2.id))).map((b) => b.name)).toContain(
+      "Balkon",
+    );
+    expect(await item(r2.id, "Abwasch")).toBeDefined();
+  });
+
+  it("handles comments", async () => {
+    const round = await advanceTo(R1);
+    const kitchen = await block(round.id, "Küche");
+    const id = await addComment(db, { userId: B, roundBlockId: kitchen.id, text: "Schwamm ist alle", now: R1 });
+    await expectError(editComment(db, { userId: A, commentId: id, text: "x", now: R1 }), "not_author");
+    await expectError(addComment(db, { userId: B, roundBlockId: kitchen.id, text: "x".repeat(281), now: R1 }), "invalid_input");
+    await editComment(db, { userId: B, commentId: id, text: "Schwamm gekauft", now: R1 });
+    await deleteComment(db, { userId: B, commentId: id, now: R1 });
+    await advanceTo(R2);
+    const second = await addComment(db, {
+      userId: B,
+      roundBlockId: (await block((await currentRound(db, household))!.id, "Küche")).id,
+      text: "neu",
+      now: R2,
+    });
+    // Comments of a closed round are read-only.
+    await expectError(addComment(db, { userId: B, roundBlockId: kitchen.id, text: "zu spät", now: R2 }), "round_not_active");
+    expect(second).toBeTruthy();
+  });
+
+  it("invalidates old invite links", async () => {
+    const old = await getOrCreateInvite(db, { userId: A, householdId: household, now: T0 });
+    const fresh = await regenerateInvite(db, { userId: A, householdId: household, now: T0 });
+    const D = await createUser(db, "Dana");
+    await expectError(joinHousehold(db, { userId: D, token: old.token, now: T0 }), "invite_invalid");
+    const inEightDays = new Date(T0.getTime() + 8 * 24 * 3600 * 1000);
+    await expectError(joinHousehold(db, { userId: D, token: fresh.token, now: inEightDays }), "invite_invalid");
+    await joinHousehold(db, { userId: D, token: fresh.token, now: T0 });
+    await expectError(getOrCreateInvite(db, { userId: D, householdId: household, now: T0 }), "not_admin");
+  });
+
+  it("builds the home view with recap and fairness hints", async () => {
+    // Two-person household with a single weekly task.
+    await resetDb(db);
+    const P = await createUser(db, "Pia");
+    const Q = await createUser(db, "Quinn");
+    household = await createHousehold(db, { userId: P, name: "Duo", now: T0 });
+    const invite = await getOrCreateInvite(db, { userId: P, householdId: household, now: T0 });
+    await joinHousehold(db, { userId: Q, token: invite.token, now: new Date(T0.getTime() + 60_000) });
+    const trash = await createBlock(db, { userId: P, householdId: household, name: "Müll" });
+    await createTask(db, { userId: P, blockId: trash, name: "Rausbringen" });
+    await startPlan(db, { userId: P, householdId: household, now: T0 });
+
+    // Round 1: F does it. Round 2: the other person hands it to F, who does it again.
+    const r1 = await advanceTo(R1);
+    const F = (await block(r1.id, "Müll")).assignedUserId!;
+    const S = F === P ? Q : P;
+    await checkItem(db, { userId: F, itemId: (await item(r1.id, "Rausbringen")).id, now: R1 });
+    const r2 = await advanceTo(R2);
+    expect((await block(r2.id, "Müll")).assignedUserId).toBe(S);
+    const b2 = await block(r2.id, "Müll");
+    await handOver(db, { userId: S, roundBlockId: b2.id, toUserId: F, reason: "Hab Prüfungen", now: R2 });
+    await checkItem(db, { userId: F, itemId: (await item(r2.id, "Rausbringen")).id, now: R2 });
+
+    // Round 3: F is assigned again and gets the hint to hand it to S.
+    const r3 = await advanceTo(R3);
+    expect((await block(r3.id, "Müll")).assignedUserId).toBe(F);
+    const view = await loadHouseholdView(db, household, F, F === P ? "admin" : "member", R3);
+    const task = view.round!.blocks[0].items[0];
+    expect(task.hint).toEqual({ streak: 2, suggestedUserId: S, roundsAgo: null });
+
+    // Recap of round 2 shows the handover.
+    expect(view.recap!.handovers).toMatchObject([{ from: S, to: F, reason: "Hab Prüfungen", rejected: false }]);
+    expect(view.recap!.members.find((m) => m.userId === F)).toMatchObject({ responsibleTotal: 1, responsibleDone: 1 });
+    expect(view.people.map((p) => p.name)).toEqual(["Pia", "Quinn"]);
+  });
+});
