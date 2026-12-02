@@ -1,0 +1,78 @@
+import { type ConfigBlock, type ConfigTask, isContainer } from "./config";
+
+/**
+ * A leaf is due if it has never been completed, or if at least `interval`
+ * active (non-paused) rounds have passed since the round it was last completed
+ * in (SPEC §7). Undone leaves therefore stay due until they are completed.
+ */
+export function isLeafDue(
+  intervalRounds: number,
+  lastCompletedActiveSeq: number | undefined,
+  currentActiveSeq: number,
+): boolean {
+  if (lastCompletedActiveSeq === undefined) return true;
+  return currentActiveSeq - lastCompletedActiveSeq >= Math.max(1, intervalRounds);
+}
+
+export interface DueSubtask {
+  id: string;
+  name: string;
+  intervalRounds: number;
+}
+
+export interface DueTask {
+  id: string;
+  name: string;
+  /** Interval for leaves; null for containers. */
+  intervalRounds: number | null;
+  /** Due subtasks; empty for leaves. */
+  subtasks: DueSubtask[];
+}
+
+export interface DueBlock {
+  id: string;
+  name: string;
+  tasks: DueTask[];
+}
+
+/**
+ * Reduces the configuration to the parts that are due in the round with
+ * `currentActiveSeq`. Containers are due if at least one subtask is due,
+ * blocks if at least one task is due. Blocks without due tasks are dropped.
+ *
+ * @param lastCompleted task id → active seq of the round it was last completed in
+ */
+export function computeDueBlocks(
+  blocks: ConfigBlock[],
+  lastCompleted: ReadonlyMap<string, number>,
+  currentActiveSeq: number,
+): DueBlock[] {
+  const result: DueBlock[] = [];
+  for (const block of blocks) {
+    const tasks: DueTask[] = [];
+    for (const task of block.tasks) {
+      const due = dueTask(task, lastCompleted, currentActiveSeq);
+      if (due) tasks.push(due);
+    }
+    if (tasks.length > 0) result.push({ id: block.id, name: block.name, tasks });
+  }
+  return result;
+}
+
+function dueTask(
+  task: ConfigTask,
+  lastCompleted: ReadonlyMap<string, number>,
+  currentActiveSeq: number,
+): DueTask | null {
+  if (!isContainer(task)) {
+    return isLeafDue(task.intervalRounds, lastCompleted.get(task.id), currentActiveSeq)
+      ? { id: task.id, name: task.name, intervalRounds: task.intervalRounds, subtasks: [] }
+      : null;
+  }
+  const subtasks = task.subtasks
+    .filter((s) => isLeafDue(s.intervalRounds, lastCompleted.get(s.id), currentActiveSeq))
+    .map((s) => ({ id: s.id, name: s.name, intervalRounds: s.intervalRounds }));
+  return subtasks.length > 0
+    ? { id: task.id, name: task.name, intervalRounds: null, subtasks }
+    : null;
+}
