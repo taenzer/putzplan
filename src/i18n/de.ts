@@ -281,6 +281,7 @@ export const de = {
     deleteAccount: "Konto löschen",
     deleteConfirm: "Konto wirklich löschen? Deine Historie bleibt anonymisiert erhalten.",
     deleteInfo: "Deine Historie bleibt anonymisiert („Ehemaliges Mitglied“) erhalten.",
+    version: (version: string) => `Version ${version}`,
   },
 
   errors: {

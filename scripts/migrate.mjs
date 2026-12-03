@@ -11,7 +11,7 @@ if (!url) {
   process.exit(1);
 }
 
-const client = postgres(url, { max: 1 });
+const client = postgres(url, { max: 1, onnotice: () => {} });
 const migrationsFolder = fileURLToPath(new URL("../drizzle", import.meta.url));
 try {
   await migrate(drizzle(client), { migrationsFolder });

@@ -38,6 +38,13 @@ COPY --from=build /app/scripts/migrate.mjs ./scripts/migrate.mjs
 COPY --from=build /app/node_modules/drizzle-orm ./scripts/node_modules/drizzle-orm
 COPY --from=build /app/node_modules/postgres ./scripts/node_modules/postgres
 
+# Release metadata (set by CI). Kept last so it does not invalidate the cache.
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
+LABEL org.opencontainers.image.title="Putzplan" \
+      org.opencontainers.image.version=$APP_VERSION \
+      org.opencontainers.image.source="https://github.com/taenzer/putzplan"
+
 USER app
 EXPOSE 3000
 CMD ["sh", "-c", "node scripts/migrate.mjs && exec node server.js"]

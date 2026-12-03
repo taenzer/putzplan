@@ -106,7 +106,61 @@ Google one day and a magic link the next.
   `<AUTH_URL>/api/auth/callback/microsoft-entra-id`. Create a client secret.
 - **Email**: any SMTP server. Links are valid for 24 hours.
 
-## Deployment (Docker Compose)
+## Deployment
+
+There are two ways to run the app with Docker. Either way, database migrations
+run automatically on every container start, and the app listens on
+`127.0.0.1:3000`. Point your existing reverse proxy at it and terminate TLS
+there, for example with Caddy:
+
+```
+putzplan.example.org {
+	reverse_proxy 127.0.0.1:3000
+}
+```
+
+### Releases with automatic updates (Drone, registry, Watchtower)
+
+This is the setup for our own Docker host. Nothing on the host has to be
+reachable from the internet for deployments:
+
+1. Publish a GitHub release with a version tag, e.g. `1.0.0`.
+2. Drone runs [`.drone.yml`](./.drone.yml): lint, type check and all tests
+   (including the integration tests against a Postgres service container).
+   Then it builds the image and pushes
+   `registry.der-taenzer.net/tnz/putzplan:<tag>` and `:latest`.
+3. [Watchtower](https://github.com/nicholas-fedor/watchtower) on the Docker
+   host checks the registry every 5 minutes, pulls the new `:latest` image and
+   recreates the app container. Only containers with the label
+   `com.centurylinklabs.watchtower.enable: "true"` are touched, so the
+   database is never auto-updated.
+
+The deployed version is shown at the bottom of the account page ("Konto").
+
+One-time setup:
+
+- **Drone:** activate the repository and add the secrets `REGISTRY_USER` and
+  `REGISTRY_PASS`.
+- **Host, registry login:** run `docker login registry.der-taenzer.net` as
+  root, so Watchtower can read `/root/.docker/config.json`.
+- **Host, Watchtower:** deploy [`deploy/watchtower.compose.yml`](./deploy/watchtower.compose.yml)
+  once per host (e.g. as a Portainer stack). It serves every stack on the
+  host, so other services can drop their deploy webhooks: give their
+  containers the label above and remove the webhook step from their pipelines.
+- **Host, app:** deploy [`deploy/app.compose.yml`](./deploy/app.compose.yml) as
+  a stack and set its variables (Portainer: "Environment variables"; plain
+  Compose: an env file passed with `--env-file`). Required are
+  `POSTGRES_PASSWORD` (letters and digits only, e.g. `openssl rand -hex 24`),
+  `AUTH_SECRET`, `AUTH_URL` and at least one sign-in provider.
+
+Pinning and rollback: set `PUTZPLAN_TAG` to a release tag (e.g. `1.0.0`) and
+redeploy the stack. Watchtower then stays on that tag. Migrations only go
+forward, so rolling back to a release with an older schema may require
+restoring a backup (see below).
+
+### Building on the host
+
+Without a registry, build the image directly from a checkout:
 
 ```bash
 cp .env.example .env
@@ -119,16 +173,7 @@ public HTTPS URL) and one sign-in provider. Then:
 docker compose up -d --build
 ```
 
-The app listens on `127.0.0.1:3000`. Point your existing reverse proxy at it
-and terminate TLS there. For example with Caddy:
-
-```
-putzplan.example.org {
-	reverse_proxy 127.0.0.1:3000
-}
-```
-
-Database migrations run automatically on every container start. To update:
+To update:
 
 ```bash
 git pull && docker compose up -d --build
@@ -142,6 +187,11 @@ for example from a daily cron job on the host:
 ```bash
 docker compose exec -T db pg_dump -U putzplan --clean --if-exists putzplan | gzip > "backup-$(date +%F).sql.gz"
 ```
+
+For a stack deployed from `deploy/app.compose.yml` (e.g. in Portainer), address
+the database container by name instead, e.g.
+`docker exec -i putzplan-db-1 pg_dump -U putzplan --clean --if-exists putzplan`
+(the prefix is the stack name; `docker ps` shows it).
 
 Restore into the running stack:
 
@@ -164,5 +214,6 @@ src/
   components/      UI components
   i18n/de.ts       All German UI strings
 drizzle/           SQL migrations
+deploy/            Compose files for the Docker host (app from registry, Watchtower)
 scripts/migrate.mjs  Migration runner used in development and in the container
 ```

@@ -1,0 +1,30 @@
+# Watchtower: pulls new images for opted-in containers and recreates them.
+# Pull-based: it polls the registry, nothing needs to be reachable from outside.
+# One instance per Docker host is enough; it serves every stack whose containers
+# carry the label  com.centurylinklabs.watchtower.enable: "true".
+#
+# Maintained fork of containrrr/watchtower (archived in 2025, incompatible with
+# Docker Engine 29): https://github.com/nicholas-fedor/watchtower
+#
+# Registry access: run `docker login registry.der-taenzer.net` as root on the
+# host first; the resulting /root/.docker/config.json is mounted below. If the
+# host uses a credential helper ("credsStore" in config.json), set REPO_USER and
+# REPO_PASS instead.
+
+services:
+  watchtower:
+    image: nickfedor/watchtower:1.24.3
+    restart: unless-stopped
+    environment:
+      # Only touch containers that opted in via label.
+      WATCHTOWER_LABEL_ENABLE: "true"
+      # Check every 5 minutes.
+      WATCHTOWER_POLL_INTERVAL: "300"
+      # Remove the replaced image after an update.
+      WATCHTOWER_CLEANUP: "true"
+      TZ: Europe/Berlin
+      # Optional: report updates, e.g. via ntfy, Telegram, email (shoutrrr URL).
+      # WATCHTOWER_NOTIFICATION_URL: ntfy://ntfy.sh/your-topic
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /root/.docker/config.json:/config.json:ro

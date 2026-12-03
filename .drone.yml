@@ -1,0 +1,54 @@
+---
+kind: pipeline
+type: docker
+name: release
+
+# Triggered by a GitHub release: publishing a release creates the tag, and
+# Drone builds on the "tag" event. The tag name (DRONE_TAG) is the app version
+# and the image tag. Watchtower on the Docker host picks up the new ":latest"
+# image on its own (see README, "Releases and automatic updates").
+trigger:
+  event:
+    - tag
+
+# Disposable database for the integration tests.
+services:
+  - name: postgres
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: putzplan
+      POSTGRES_PASSWORD: putzplan
+      POSTGRES_DB: putzplan_test
+
+steps:
+  - name: test
+    image: node:22-alpine
+    environment:
+      TEST_DATABASE_URL: postgres://putzplan:putzplan@postgres:5432/putzplan_test
+    commands:
+      - npm ci --no-audit --no-fund
+      - npm run lint
+      - npm run typecheck
+      - npm test
+
+  - name: publish
+    image: plugins/docker
+    environment:
+      DOCKER_BUILDKIT: 1
+    settings:
+      registry: registry.der-taenzer.net
+      username:
+        from_secret: REGISTRY_USER
+      password:
+        from_secret: REGISTRY_PASS
+      repo: registry.der-taenzer.net/tnz/putzplan
+      tags:
+        - ${DRONE_TAG}
+        - latest
+      dockerfile: ./Dockerfile
+      context: .
+      build_args:
+        - BUILDKIT_INLINE_CACHE=1
+        - APP_VERSION=${DRONE_TAG}
+      cache_from:
+        - registry.der-taenzer.net/tnz/putzplan:latest

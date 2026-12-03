@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm, SubmitButton } from "@/components/forms";
+import { appVersion } from "@/config/app";
 import { Badge, ButtonLink, Card, Field, inputClass, PageTitle, SectionTitle } from "@/components/ui";
 import { de } from "@/i18n/de";
 import { getDb } from "@/server/db";
@@ -56,6 +57,8 @@ export default async function AccountPage() {
           <p className="text-center text-xs text-muted">{de.account.deleteInfo}</p>
         </ActionForm>
       </div>
+
+      <p className="mt-8 text-center text-xs text-muted">{de.account.version(appVersion())}</p>
     </main>
   );
 }
