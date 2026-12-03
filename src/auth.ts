@@ -6,6 +6,7 @@ import Nodemailer from "next-auth/providers/nodemailer";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { createTransport } from "nodemailer";
 import { APP_NAME } from "@/config/app";
+import { de } from "@/i18n/de";
 import { getDb } from "@/server/db";
 import { accounts, sessions, users, verificationTokens } from "@/server/db/schema";
 
@@ -29,22 +30,24 @@ export function enabledProviders(): ProviderInfo[] {
   if (process.env.AUTH_MICROSOFT_ENTRA_ID_ID && process.env.AUTH_MICROSOFT_ENTRA_ID_SECRET) {
     list.push({ id: "microsoft-entra-id", name: "Microsoft" });
   }
-  if (smtpConfigured() || devMailFallback()) list.push({ id: "nodemailer", name: "E-Mail" });
+  if (smtpConfigured() || devMailFallback()) list.push({ id: "nodemailer", name: de.auth.emailProvider });
   return list;
 }
 
+const mail = de.auth.mail;
+
 function mailText(url: string) {
-  return `Hallo!\n\nMit diesem Link meldest du dich bei ${APP_NAME} an:\n${url}\n\nDer Link ist 24 Stunden gültig. Wenn du die Anmeldung nicht angefordert hast, kannst du diese E-Mail ignorieren.\n`;
+  return `${mail.greeting}\n\n${mail.intro(APP_NAME)}\n${url}\n\n${mail.validity}\n`;
 }
 
 function mailHtml(url: string) {
   const escaped = url.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   return `<!doctype html><html lang="de"><body style="font-family:system-ui,sans-serif;background:#f6f7f9;padding:24px">
 <div style="max-width:420px;margin:auto;background:#fff;border-radius:12px;padding:24px">
-<h1 style="font-size:20px;margin:0 0 12px">Anmeldung bei ${APP_NAME}</h1>
-<p>Tippe auf den Button, um dich anzumelden.</p>
-<p><a href="${escaped}" style="display:inline-block;background:#0f766e;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none">Jetzt anmelden</a></p>
-<p style="color:#666;font-size:13px">Der Link ist 24 Stunden gültig. Wenn du die Anmeldung nicht angefordert hast, kannst du diese E-Mail ignorieren.</p>
+<h1 style="font-size:20px;margin:0 0 12px">${mail.title(APP_NAME)}</h1>
+<p>${mail.buttonIntro}</p>
+<p><a href="${escaped}" style="display:inline-block;background:#0f766e;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none">${mail.button}</a></p>
+<p style="color:#666;font-size:13px">${mail.validity}</p>
 </div></body></html>`;
 }
 
@@ -71,7 +74,7 @@ function buildProviders(): Provider[] {
           await transport.sendMail({
             to: identifier,
             from: provider.from,
-            subject: `Anmeldung bei ${APP_NAME}`,
+            subject: mail.title(APP_NAME),
             text: mailText(url),
             html: mailHtml(url),
           });
