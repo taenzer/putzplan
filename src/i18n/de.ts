@@ -57,6 +57,19 @@ export const de = {
     checkEmailText: "Wir haben dir einen Anmeldelink geschickt. Er ist 24 Stunden gültig.",
     error: "Die Anmeldung hat nicht geklappt. Bitte versuche es noch einmal.",
     signOut: "Abmelden",
+    /** Display name of the email magic-link provider. */
+    emailProvider: "E-Mail",
+    /** Magic-link sign-in email (plain-text and HTML version). */
+    mail: {
+      /** Subject line, also the heading of the HTML version. */
+      title: (app: string) => `Anmeldung bei ${app}`,
+      greeting: "Hallo!",
+      intro: (app: string) => `Mit diesem Link meldest du dich bei ${app} an:`,
+      buttonIntro: "Tippe auf den Button, um dich anzumelden.",
+      button: "Jetzt anmelden",
+      validity:
+        "Der Link ist 24 Stunden gültig. Wenn du die Anmeldung nicht angefordert hast, kannst du diese E-Mail ignorieren.",
+    },
   },
 
   start: {
