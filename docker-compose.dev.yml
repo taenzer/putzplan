@@ -1,0 +1,7 @@
+# Local development: publishes Postgres on localhost so that `next dev` on the
+# host can reach it (Docker Desktop does not route to container IPs).
+# Used by scripts/dev.sh together with docker-compose.yml.
+services:
+  db:
+    ports:
+      - "127.0.0.1:5432:5432"

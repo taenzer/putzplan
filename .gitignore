@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local docker compose overrides (e.g. publishing the DB port for dev)
+/docker-compose.override.yml

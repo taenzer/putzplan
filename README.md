@@ -49,11 +49,32 @@ Open http://localhost:3000. Without SMTP configured, the email sign-in link is
 printed to the dev server's console instead of being sent, so you can log in
 without any OAuth setup.
 
+### Development with the Docker database
+
+If the database runs in the Docker Compose stack (see Deployment), one command
+starts it, applies pending migrations and runs the dev server on
+http://localhost:3001 (port 3000 stays free for the Docker app):
+
+```bash
+scripts/dev.sh
+```
+
+It reads `POSTGRES_PASSWORD` from `.env` and publishes Postgres on
+`127.0.0.1:5432` via `docker-compose.dev.yml`. Another port:
+`PORT=3000 scripts/dev.sh`. A plain `docker compose up -d` would recreate the
+database container without that port; to keep it published, copy the dev file
+to the (gitignored) override file, which Compose loads automatically:
+
+```bash
+cp docker-compose.dev.yml docker-compose.override.yml
+```
+
 ### Scripts
 
 | Script                | Purpose                                            |
 | --------------------- | -------------------------------------------------- |
 | `npm run dev`         | Development server                                 |
+| `scripts/dev.sh`      | Docker database + migrations + dev server (:3001)  |
 | `npm run build`       | Production build (standalone output)               |
 | `npm run lint`        | ESLint                                             |
 | `npm run typecheck`   | TypeScript without emitting                        |
