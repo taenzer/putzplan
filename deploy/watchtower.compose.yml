@@ -18,6 +18,10 @@ services:
     environment:
       # Only touch containers that opted in via label.
       WATCHTOWER_LABEL_ENABLE: "true"
+      # Run the containers' lifecycle hooks. setgrab, on the same host, needs this: its
+      # pre-update hook keeps a busy worker from being restarted and backs up its database.
+      # Containers without hook labels (putzplan) are not affected.
+      WATCHTOWER_LIFECYCLE_HOOKS: "true"
       # Check every 5 minutes.
       WATCHTOWER_POLL_INTERVAL: "300"
       # Remove the replaced image after an update.
