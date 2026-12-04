@@ -1,34 +1,35 @@
-import type { Metadata } from "next";
 import { ActionForm, CopyButton, SubmitButton } from "@/components/forms";
-import { Badge, Card, Notice, PageTitle, SectionTitle } from "@/components/ui";
+import { Badge, Card, Notice, SectionTitle } from "@/components/ui";
 import { de } from "@/i18n/de";
 import { formatDayLong } from "@/lib/format";
-import { getDb } from "@/server/db";
-import { appOrigin } from "@/server/origin";
-import { loadPeople } from "@/server/queries/household-view";
-import { getHousehold, getOrCreateInvite } from "@/server/services/households";
-import { requireHouseholdMember } from "@/server/session";
+import type { Person } from "@/server/queries/household-view";
 import { leaveHouseholdAction, regenerateInviteAction, removeMemberAction, transferAdminAction } from "../actions";
 
-export const metadata: Metadata = { title: de.members.title };
-
-export default async function MembersPage({ params }: { params: Promise<{ householdId: string }> }) {
-  const { householdId } = await params;
-  const { user, membership } = await requireHouseholdMember(householdId);
-  const db = getDb();
-  const isAdmin = membership.role === "admin";
-  const [household, people] = await Promise.all([getHousehold(db, householdId), loadPeople(db, householdId)]);
-  const members = people.filter((p) => p.role !== null);
-  const invite = isAdmin ? await getOrCreateInvite(db, { userId: user.id, householdId }) : null;
-  const inviteUrl = invite ? `${await appOrigin()}/invite/${invite.token}` : null;
-
+/**
+ * Members & invitation (SPEC §3, §4). Everyone sees the list and can leave;
+ * only the admin gets the invite link and the member actions.
+ */
+export function MembersPanel({
+  householdId,
+  viewerId,
+  isAdmin,
+  members,
+  invite,
+  timezone,
+}: {
+  householdId: string;
+  viewerId: string;
+  isAdmin: boolean;
+  members: Person[];
+  /** Admin only. */
+  invite: { url: string; expiresAt: Date } | null;
+  timezone: string;
+}) {
   return (
     <div>
-      <PageTitle>{de.members.title}</PageTitle>
-
       <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
         {members.map((p) => {
-          const self = p.userId === user.id;
+          const self = p.userId === viewerId;
           return (
             <li key={p.userId} className="px-4 py-3">
               <div className="flex items-center gap-2">
@@ -60,17 +61,15 @@ export default async function MembersPage({ params }: { params: Promise<{ househ
         })}
       </ul>
 
-      {invite && inviteUrl && (
+      {invite && (
         <>
           <SectionTitle>{de.members.invite}</SectionTitle>
           <Card className="space-y-3">
             <p className="text-sm text-muted">{de.members.inviteIntro}</p>
-            <p className="break-all rounded-lg bg-surface-muted px-3 py-2 font-mono text-xs">{inviteUrl}</p>
-            <p className="text-xs text-muted">
-              {de.members.inviteValidUntil(formatDayLong(invite.expiresAt, household.timezone))}
-            </p>
+            <p className="break-all rounded-lg bg-surface-muted px-3 py-2 font-mono text-xs">{invite.url}</p>
+            <p className="text-xs text-muted">{de.members.inviteValidUntil(formatDayLong(invite.expiresAt, timezone))}</p>
             <div className="flex flex-wrap gap-2">
-              <CopyButton text={inviteUrl} label={de.members.copy} done={de.members.copied} />
+              <CopyButton text={invite.url} label={de.members.copy} done={de.members.copied} />
               <form action={regenerateInviteAction}>
                 <input type="hidden" name="householdId" value={householdId} />
                 <SubmitButton variant="ghost" small confirm={de.members.regenerateInfo}>

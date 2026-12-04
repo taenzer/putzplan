@@ -56,7 +56,7 @@ export default async function HouseholdHome({ params }: { params: Promise<{ hous
           {isAdmin && (
             <>
               <p className="text-sm text-muted">{de.home.planNotStartedAdmin}</p>
-              <ButtonLink href={`/h/${householdId}/config`}>{de.home.goToSetup}</ButtonLink>
+              <ButtonLink href={`/h/${householdId}/manage`}>{de.home.goToSetup}</ButtonLink>
             </>
           )}
         </Card>

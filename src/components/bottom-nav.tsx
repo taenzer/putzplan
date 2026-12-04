@@ -3,18 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { de } from "@/i18n/de";
-import { EyeIcon, GridIcon, HomeIcon, PauseIcon, UsersIcon } from "./icons";
+import { EyeIcon, GearIcon, HomeIcon, PauseIcon } from "./icons";
 import { cx } from "./ui";
 
-export function BottomNav({ householdId, isAdmin }: { householdId: string; isAdmin: boolean }) {
+export function BottomNav({ householdId }: { householdId: string }) {
   const pathname = usePathname();
   const base = `/h/${householdId}`;
   const items = [
     { href: base, label: de.nav.home, icon: HomeIcon, exact: true },
     { href: `${base}/preview`, label: de.nav.preview, icon: EyeIcon },
     { href: `${base}/pauses`, label: de.nav.pauses, icon: PauseIcon },
-    { href: `${base}/members`, label: de.nav.members, icon: UsersIcon },
-    ...(isAdmin ? [{ href: `${base}/config`, label: de.nav.config, icon: GridIcon }] : []),
+    { href: `${base}/manage`, label: de.nav.manage, icon: GearIcon },
   ];
   return (
     <nav

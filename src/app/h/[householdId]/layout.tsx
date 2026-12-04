@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { and, count, eq, isNull } from "drizzle-orm";
 import { BottomNav } from "@/components/bottom-nav";
-import { BellIcon, GearIcon, UserIcon } from "@/components/icons";
+import { BellIcon, UserIcon } from "@/components/icons";
 import { de } from "@/i18n/de";
 import { getDb } from "@/server/db";
 import { notifications } from "@/server/db/schema";
@@ -17,7 +17,7 @@ export default async function HouseholdLayout({
   params: Promise<{ householdId: string }>;
 }) {
   const { householdId } = await params;
-  const { user, membership } = await requireHouseholdMember(householdId);
+  const { user } = await requireHouseholdMember(householdId);
   const db = getDb();
   const household = await getHousehold(db, householdId);
   const [{ unread }] = await db
@@ -30,7 +30,6 @@ export default async function HouseholdLayout({
         isNull(notifications.readAt),
       ),
     );
-  const isAdmin = membership.role === "admin";
   const base = `/h/${householdId}`;
 
   return (
@@ -51,18 +50,13 @@ export default async function HouseholdLayout({
               </span>
             )}
           </Link>
-          {isAdmin && (
-            <Link href={`${base}/settings`} className="rounded-full p-2 hover:bg-surface-muted" aria-label={de.nav.settings}>
-              <GearIcon />
-            </Link>
-          )}
           <Link href="/account" className="rounded-full p-2 hover:bg-surface-muted" aria-label={de.nav.account}>
             <UserIcon />
           </Link>
         </div>
       </header>
       <main className="mx-auto max-w-xl px-4 py-4">{children}</main>
-      <BottomNav householdId={householdId} isAdmin={isAdmin} />
+      <BottomNav householdId={householdId} />
     </div>
   );
 }

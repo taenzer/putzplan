@@ -58,17 +58,20 @@ export async function archiveBlock(db: Db, input: { userId: string; blockId: str
   await db.update(blocks).set({ archivedAt: now, updatedAt: now }).where(eq(blocks.id, block.id));
 }
 
-/** Swaps a block with its neighbour in the given direction. */
-export async function moveBlock(db: Db, input: { userId: string; blockId: string; direction: "up" | "down" }) {
+/** Moves a block to `toIndex` among the household's blocks (drag & drop). */
+export async function moveBlock(db: Db, input: { userId: string; blockId: string; toIndex: number }) {
   const block = await blockOf(db, input.blockId);
   await requireAdmin(db, block.householdId, input.userId);
-  const siblings = await db
-    .select()
-    .from(blocks)
-    .where(and(eq(blocks.householdId, block.householdId), isNull(blocks.archivedAt)))
-    .orderBy(asc(blocks.position), asc(blocks.createdAt));
-  await swapPositions(db, siblings, block.id, input.direction, async (id, position) => {
-    await db.update(blocks).set({ position, updatedAt: new Date() }).where(eq(blocks.id, id));
+  await db.transaction(async (tx) => {
+    const siblings = await tx
+      .select({ id: blocks.id, position: blocks.position })
+      .from(blocks)
+      .where(and(eq(blocks.householdId, block.householdId), isNull(blocks.archivedAt)))
+      .orderBy(asc(blocks.position), asc(blocks.createdAt));
+    const now = new Date();
+    for (const { id, position } of reorderedPositions(siblings, block.id, input.toIndex)) {
+      await tx.update(blocks).set({ position, updatedAt: now }).where(eq(blocks.id, id));
+    }
   });
 }
 
@@ -130,39 +133,47 @@ export async function archiveTask(db: Db, input: { userId: string; taskId: strin
     .where(and(eq(tasks.parentTaskId, task.id), isNull(tasks.archivedAt)));
 }
 
-export async function moveTask(db: Db, input: { userId: string; taskId: string; direction: "up" | "down" }) {
+/** Moves a task (or subtask) to `toIndex` among its siblings (drag & drop). */
+export async function moveTask(db: Db, input: { userId: string; taskId: string; toIndex: number }) {
   const { task, block } = await taskOf(db, input.taskId);
   await requireAdmin(db, block.householdId, input.userId);
-  const siblings = await db
-    .select()
-    .from(tasks)
-    .where(
-      and(
-        eq(tasks.blockId, block.id),
-        task.parentTaskId ? eq(tasks.parentTaskId, task.parentTaskId) : isNull(tasks.parentTaskId),
-        isNull(tasks.archivedAt),
-      ),
-    )
-    .orderBy(asc(tasks.position), asc(tasks.createdAt));
-  await swapPositions(db, siblings, task.id, input.direction, async (id, position) => {
-    await db.update(tasks).set({ position, updatedAt: new Date() }).where(eq(tasks.id, id));
+  await db.transaction(async (tx) => {
+    const siblings = await tx
+      .select({ id: tasks.id, position: tasks.position })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.blockId, block.id),
+          task.parentTaskId ? eq(tasks.parentTaskId, task.parentTaskId) : isNull(tasks.parentTaskId),
+          isNull(tasks.archivedAt),
+        ),
+      )
+      .orderBy(asc(tasks.position), asc(tasks.createdAt));
+    const now = new Date();
+    for (const { id, position } of reorderedPositions(siblings, task.id, input.toIndex)) {
+      await tx.update(tasks).set({ position, updatedAt: now }).where(eq(tasks.id, id));
+    }
   });
 }
 
-async function swapPositions(
-  _db: Executor,
-  ordered: { id: string }[],
+/**
+ * New positions after moving `id` to `toIndex` (clamped). Positions are
+ * normalised to 0..n-1, so gaps or duplicates from earlier edits disappear;
+ * only rows whose position actually changes are returned, so only those are
+ * marked as pending for the next round.
+ */
+export function reorderedPositions(
+  ordered: { id: string; position: number }[],
   id: string,
-  direction: "up" | "down",
-  setPosition: (id: string, position: number) => Promise<void>,
-) {
-  const index = ordered.findIndex((o) => o.id === id);
-  const other = direction === "up" ? index - 1 : index + 1;
-  if (index < 0 || other < 0 || other >= ordered.length) return;
+  toIndex: number,
+): { id: string; position: number }[] {
+  const from = ordered.findIndex((o) => o.id === id);
+  if (from < 0 || !Number.isInteger(toIndex)) throw new AppError("invalid_input");
+  const to = Math.max(0, Math.min(ordered.length - 1, toIndex));
   const reordered = [...ordered];
-  [reordered[index], reordered[other]] = [reordered[other], reordered[index]];
-  // Normalise positions so gaps or duplicates from earlier edits disappear.
-  for (let i = 0; i < reordered.length; i++) await setPosition(reordered[i].id, i);
+  const [moved] = reordered.splice(from, 1);
+  reordered.splice(to, 0, moved);
+  return reordered.flatMap((row, position) => (row.position === position ? [] : [{ id: row.id, position }]));
 }
 
 /** Full draft tree for the admin editor, including timestamps for "pending" badges. */

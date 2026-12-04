@@ -18,7 +18,7 @@ export async function createHouseholdAction(_: ActionState, form: FormData): Pro
     id = await createHousehold(getDb(), { userId: user.id, name: str(form, "name") });
   });
   if (result?.error) return result;
-  redirect(`/h/${id}/config`);
+  redirect(`/h/${id}/manage`);
 }
 
 export async function joinHouseholdAction(_: ActionState, form: FormData): Promise<ActionState> {

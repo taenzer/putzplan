@@ -35,25 +35,40 @@ import { requireHouseholdMember } from "@/server/session";
  * and advances rounds before touching data (see `requireHouseholdMember`).
  */
 
-async function context(form: FormData) {
-  const householdId = str(form, "householdId");
-  const { user } = await requireHouseholdMember(householdId);
-  return { householdId, userId: user.id, db: getDb() };
+type Context = { householdId: string; userId: string; db: ReturnType<typeof getDb> };
+
+async function contextFor(householdId: unknown): Promise<Context> {
+  const id = text(householdId);
+  const { user } = await requireHouseholdMember(id);
+  return { householdId: id, userId: user.id, db: getDb() };
 }
 
 function refresh(householdId: string) {
   revalidatePath(`/h/${householdId}`, "layout");
 }
 
-async function mutate(form: FormData, fn: (ctx: Awaited<ReturnType<typeof context>>) => Promise<unknown>, message?: string) {
-  const ctx = await context(form);
+async function mutateFor(householdId: unknown, fn: (ctx: Context) => Promise<unknown>, message?: string) {
+  const ctx = await contextFor(householdId);
   const result = await runAction(() => fn(ctx), message);
   refresh(ctx.householdId);
   return result;
 }
 
+async function mutate(form: FormData, fn: (ctx: Context) => Promise<unknown>, message?: string) {
+  return mutateFor(str(form, "householdId"), fn, message);
+}
+
+/** Arguments of actions called directly from client code are untrusted. */
+function text(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function fields(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
 /** For plain `<form action>` usage where no state is shown. */
-async function fireAndForget(form: FormData, fn: (ctx: Awaited<ReturnType<typeof context>>) => Promise<unknown>) {
+async function fireAndForget(form: FormData, fn: (ctx: Context) => Promise<unknown>) {
   await mutate(form, fn);
 }
 
@@ -169,59 +184,61 @@ export async function leaveHouseholdAction(_: ActionState, form: FormData): Prom
 }
 
 // --- Configuration (admin) --------------------------------------------------
+// Called directly by the client-side block editor with plain arguments. The
+// services validate every value and check the admin role on the entity's own
+// household.
 
-export async function createBlockAction(_: ActionState, form: FormData): Promise<ActionState> {
-  return mutate(form, ({ db, userId, householdId }) => createBlock(db, { userId, householdId, name: str(form, "name") }));
+export async function createBlockAction(householdId: string, name: string): Promise<ActionState> {
+  return mutateFor(householdId, ({ db, userId, householdId }) => createBlock(db, { userId, householdId, name: text(name) }));
 }
 
-export async function renameBlockAction(_: ActionState, form: FormData): Promise<ActionState> {
-  return mutate(form, ({ db, userId }) => renameBlock(db, { userId, blockId: str(form, "blockId"), name: str(form, "name") }));
+export async function renameBlockAction(householdId: string, blockId: string, name: string): Promise<ActionState> {
+  return mutateFor(householdId, ({ db, userId }) => renameBlock(db, { userId, blockId: text(blockId), name: text(name) }));
 }
 
-export async function archiveBlockAction(form: FormData) {
-  await fireAndForget(form, ({ db, userId }) => archiveBlock(db, { userId, blockId: str(form, "blockId") }));
+export async function archiveBlockAction(householdId: string, blockId: string): Promise<ActionState> {
+  return mutateFor(householdId, ({ db, userId }) => archiveBlock(db, { userId, blockId: text(blockId) }));
 }
 
-export async function moveBlockAction(form: FormData) {
-  await fireAndForget(form, ({ db, userId }) =>
-    moveBlock(db, { userId, blockId: str(form, "blockId"), direction: str(form, "direction") === "up" ? "up" : "down" }),
+export async function moveBlockAction(householdId: string, blockId: string, toIndex: number): Promise<ActionState> {
+  return mutateFor(householdId, ({ db, userId }) =>
+    moveBlock(db, { userId, blockId: text(blockId), toIndex: Number(toIndex) }),
   );
 }
 
-export async function createTaskAction(_: ActionState, form: FormData): Promise<ActionState> {
-  return mutate(form, ({ db, userId }) =>
+export async function createTaskAction(
+  householdId: string,
+  input: { blockId: string; parentTaskId: string | null; name: string; intervalRounds: number },
+): Promise<ActionState> {
+  const f = fields(input);
+  return mutateFor(householdId, ({ db, userId }) =>
     createTask(db, {
       userId,
-      blockId: str(form, "blockId"),
-      parentTaskId: str(form, "parentTaskId") || null,
-      name: str(form, "name"),
-      intervalRounds: int(form, "intervalRounds") || 1,
+      blockId: text(f.blockId),
+      parentTaskId: text(f.parentTaskId) || null,
+      name: text(f.name),
+      intervalRounds: Number(f.intervalRounds ?? 1),
     }),
   );
 }
 
-export async function updateTaskAction(_: ActionState, form: FormData): Promise<ActionState> {
-  return mutate(
-    form,
-    ({ db, userId }) =>
-      updateTask(db, {
-        userId,
-        taskId: str(form, "taskId"),
-        name: str(form, "name"),
-        intervalRounds: int(form, "intervalRounds") || 1,
-      }),
-    de.settings.saved,
+export async function updateTaskAction(
+  householdId: string,
+  taskId: string,
+  input: { name: string; intervalRounds: number },
+): Promise<ActionState> {
+  const f = fields(input);
+  return mutateFor(householdId, ({ db, userId }) =>
+    updateTask(db, { userId, taskId: text(taskId), name: text(f.name), intervalRounds: Number(f.intervalRounds) }),
   );
 }
 
-export async function archiveTaskAction(form: FormData) {
-  await fireAndForget(form, ({ db, userId }) => archiveTask(db, { userId, taskId: str(form, "taskId") }));
+export async function archiveTaskAction(householdId: string, taskId: string): Promise<ActionState> {
+  return mutateFor(householdId, ({ db, userId }) => archiveTask(db, { userId, taskId: text(taskId) }));
 }
 
-export async function moveTaskAction(form: FormData) {
-  await fireAndForget(form, ({ db, userId }) =>
-    moveTask(db, { userId, taskId: str(form, "taskId"), direction: str(form, "direction") === "up" ? "up" : "down" }),
-  );
+export async function moveTaskAction(householdId: string, taskId: string, toIndex: number): Promise<ActionState> {
+  return mutateFor(householdId, ({ db, userId }) => moveTask(db, { userId, taskId: text(taskId), toIndex: Number(toIndex) }));
 }
 
 // --- Settings (admin) -------------------------------------------------------

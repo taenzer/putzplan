@@ -208,7 +208,9 @@ No push, no emails (except the magic-link login).
   2. Recap of the previous round (collapsible)
   3. **My tasks** ("Meine Aufgaben"): own blocks plus individually taken-over items, with progress and fairness hints
   4. **The others** ("Die anderen"): all other blocks with progress, expandable for helping out, including orphaned items
-- Further areas: next-round preview, pauses, members & invitation, configuration (admin), household switcher.
+- Further areas: next-round preview, pauses, household switcher.
+- **Manage page** ("Haushalt verwalten"): one central place with tabs for the configuration (blocks & tasks), members & invitation, and the household settings. Every member sees it read-only (§3); only the admin gets the editors, the invite link, the member actions and the "start plan" step while the plan has not started.
+- **Block editor** (admin): blocks are cards listing their tasks, without any settings in the list. Tapping a task opens a bottom sheet with its name, interval ("Wiederholen", collapsed by default) and subtasks; a subtask opens in the same sheet with a way back. Press-and-hold and drag (mouse: just drag) reorders blocks, tasks and subtasks; swiping left deletes after a confirmation; a pencil next to a title toggles renaming; a floating + button opens a small menu to create a block or a task. Keyboard: Alt+↑/↓ moves the focused row, Delete deletes it.
 
 ## 16. Technology & operations
 
