@@ -36,7 +36,7 @@ import type { PlanModel, PlanRound, PlanRoundsChunk } from "./model";
 const HOUSEHOLD = "household";
 /** Column of blocks held by no current member (orphaned, or a former member's). */
 const OTHERS = "others";
-/** Height of the household header (app/h/[householdId]/layout.tsx), below which the column heads stick. */
+/** Height of the household header (app/(household)/layout.tsx), below which the column heads stick. */
 const HEADER_TOP = "calc(63px + env(safe-area-inset-top))";
 const HEADER_PX = 63;
 /** How far ahead of the visible area more rounds are loaded. */

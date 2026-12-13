@@ -7,15 +7,15 @@ import { formatDay, lastDayOf } from "@/lib/format";
 import { makeNameOf } from "@/lib/view-helpers";
 import { getDb } from "@/server/db";
 import { loadBlockView } from "@/server/queries/block-view";
-import { requireHouseholdMember } from "@/server/session";
+import { requireActiveHousehold } from "@/server/session";
 
 export default async function BlockPage({
   params,
 }: {
-  params: Promise<{ householdId: string; roundBlockId: string }>;
+  params: Promise<{ roundBlockId: string }>;
 }) {
-  const { householdId, roundBlockId } = await params;
-  const { user, membership } = await requireHouseholdMember(householdId);
+  const { roundBlockId } = await params;
+  const { householdId, user, membership } = await requireActiveHousehold(`/b/${roundBlockId}`);
   const data = await loadBlockView(getDb(), householdId, roundBlockId, user.id, membership.role);
   if (!data) notFound();
   const { view, block } = data;
@@ -26,7 +26,7 @@ export default async function BlockPage({
     return (
       <div className="space-y-4">
         <Notice>{de.errors.round_not_active}</Notice>
-        <ButtonLink href={`/h/${householdId}`} variant="secondary">
+        <ButtonLink href="/" variant="secondary">
           {de.common.back}
         </ButtonLink>
       </div>
@@ -65,13 +65,13 @@ export default async function BlockPage({
         {canHandOverBlock && (
           <ButtonLink
             variant="secondary"
-            href={`/h/${householdId}/handover?block=${block.id}&returnTo=${encodeURIComponent(`/h/${householdId}/b/${block.id}`)}`}
+            href={`/handover?block=${block.id}&returnTo=${encodeURIComponent(`/b/${block.id}`)}`}
           >
             {de.block.handOverBlock}
           </ButtonLink>
         )}
         {block.rejectableHandoverId && (
-          <ButtonLink variant="secondary" href={`/h/${householdId}/reject/${block.rejectableHandoverId}`}>
+          <ButtonLink variant="secondary" href={`/reject/${block.rejectableHandoverId}`}>
             {de.item.reject}
           </ButtonLink>
         )}

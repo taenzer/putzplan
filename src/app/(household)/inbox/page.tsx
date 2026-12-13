@@ -6,13 +6,12 @@ import { de } from "@/i18n/de";
 import { collectRejectable, makeNameOf } from "@/lib/view-helpers";
 import { getDb } from "@/server/db";
 import { loadHouseholdView } from "@/server/queries/household-view";
-import { requireHouseholdMember } from "@/server/session";
+import { requireActiveHousehold } from "@/server/session";
 
 export const metadata: Metadata = { title: de.inbox.title };
 
-export default async function InboxPage({ params }: { params: Promise<{ householdId: string }> }) {
-  const { householdId } = await params;
-  const { user, membership } = await requireHouseholdMember(householdId);
+export default async function InboxPage() {
+  const { householdId, user, membership } = await requireActiveHousehold("/inbox");
   const view = await loadHouseholdView(getDb(), householdId, user.id, membership.role);
   return (
     <div>
@@ -21,7 +20,6 @@ export default async function InboxPage({ params }: { params: Promise<{ househol
         items={view.notifications}
         timezone={view.household.timezone}
         nameOf={makeNameOf(view.people)}
-        householdId={householdId}
         rejectable={collectRejectable(view.round)}
       />
       <MarkReadOnView householdId={householdId} hasUnread={view.unreadCount > 0} />

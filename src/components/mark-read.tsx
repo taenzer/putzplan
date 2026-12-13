@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { markInboxReadAction } from "@/app/h/[householdId]/actions";
+import { markInboxReadAction } from "@/app/(household)/actions";
 
 /** Marks the inbox as read once it has actually been viewed (not on prefetch). */
 export function MarkReadOnView({ householdId, hasUnread }: { householdId: string; hasUnread: boolean }) {

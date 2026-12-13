@@ -6,24 +6,21 @@ import { findItem } from "@/lib/find-item";
 import { makeNameOf } from "@/lib/view-helpers";
 import { getDb } from "@/server/db";
 import { loadHouseholdView } from "@/server/queries/household-view";
-import { requireHouseholdMember } from "@/server/session";
+import { requireActiveHousehold } from "@/server/session";
 import { handOverAction } from "../actions";
 
 export const metadata: Metadata = { title: de.handover.title };
 
 export default async function HandoverPage({
-  params,
   searchParams,
 }: {
-  params: Promise<{ householdId: string }>;
   searchParams: Promise<{ block?: string; item?: string; to?: string; reason?: string; returnTo?: string }>;
 }) {
-  const { householdId } = await params;
   const query = await searchParams;
-  const { user, membership } = await requireHouseholdMember(householdId);
+  const { householdId, user, membership } = await requireActiveHousehold("/handover");
   const view = await loadHouseholdView(getDb(), householdId, user.id, membership.role);
   const nameOf = makeNameOf(view.people);
-  const back = query.returnTo?.startsWith("/") ? query.returnTo : `/h/${householdId}`;
+  const back = query.returnTo?.startsWith("/") ? query.returnTo : "/";
 
   const block = view.round?.blocks.find((b) => b.id === query.block);
   const found = query.item ? findItem(view.round, query.item) : null;

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { dismissHintAction } from "@/app/h/[householdId]/actions";
+import { dismissHintAction } from "@/app/(household)/actions";
 import { de } from "@/i18n/de";
 import { formatDateTime } from "@/lib/format";
 import type { ItemView } from "@/server/queries/household-view";
@@ -48,7 +48,7 @@ export function ItemRow({
   showActions?: boolean;
   roundBlockId: string;
 }) {
-  const base = `/h/${ctx.householdId}`;
+  const base = "";
   const mine = item.responsibleId === ctx.viewerId;
   const canHandOver = ctx.active && mine && !item.completedAt;
   const canComplain = ctx.active && item.isLeaf && !!item.completedAt && item.completedBy !== ctx.viewerId;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
-import { toggleItemAction } from "@/app/h/[householdId]/actions";
+import { toggleItemAction } from "@/app/(household)/actions";
 import { de } from "@/i18n/de";
 import { CheckIcon } from "./icons";
 import { cx } from "./ui";

@@ -8,11 +8,11 @@ import { buildHomeRound, buildNotifications } from "@/lib/home-model";
 import { makeNameOf } from "@/lib/view-helpers";
 import { getDb } from "@/server/db";
 import { loadHouseholdView } from "@/server/queries/household-view";
-import { requireHouseholdMember } from "@/server/session";
+import { requireActiveHousehold } from "@/server/session";
 
-export default async function HouseholdHome({ params }: { params: Promise<{ householdId: string }> }) {
-  const { householdId } = await params;
-  const { user, membership } = await requireHouseholdMember(householdId);
+/** Start page of the active household (SPEC §15). */
+export default async function HouseholdHome() {
+  const { householdId, user, membership } = await requireActiveHousehold();
   const now = new Date();
   const view = await loadHouseholdView(getDb(), householdId, user.id, membership.role, now);
   const { household, round } = view;
@@ -34,7 +34,7 @@ export default async function HouseholdHome({ params }: { params: Promise<{ hous
           {membership.role === "admin" && (
             <>
               <p className="text-sm text-muted">{de.home.planNotStartedAdmin}</p>
-              <ButtonLink href={`/h/${householdId}/manage`}>{de.home.goToSetup}</ButtonLink>
+              <ButtonLink href="/manage">{de.home.goToSetup}</ButtonLink>
             </>
           )}
         </Card>

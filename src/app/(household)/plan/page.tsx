@@ -5,7 +5,7 @@ import { getDb } from "@/server/db";
 import { hasPastPlanRounds, loadPeople, loadPlan } from "@/server/queries/household-view";
 import { getHousehold } from "@/server/services/households";
 import { MAX_UPCOMING_ROUNDS } from "@/server/services/rounds";
-import { requireHouseholdMember } from "@/server/session";
+import { requireActiveHousehold } from "@/server/session";
 import { PLAN_FIRST_UPCOMING, planPeople, toPlanRound, type PlanModel } from "./model";
 import { PlanView } from "./plan-view";
 
@@ -17,9 +17,8 @@ export const metadata: Metadata = { title: de.plan.title };
  * It opens with the running round on top; later rounds load while scrolling,
  * past ones once pulled for at the top. Old `/preview` and `/pauses` URLs redirect here (next.config.ts).
  */
-export default async function PlanPage({ params }: { params: Promise<{ householdId: string }> }) {
-  const { householdId } = await params;
-  const { user, membership } = await requireHouseholdMember(householdId);
+export default async function PlanPage() {
+  const { householdId, user, membership } = await requireActiveHousehold("/plan");
   const isAdmin = membership.role === "admin";
   const db = getDb();
   const now = new Date();
@@ -39,7 +38,7 @@ export default async function PlanPage({ params }: { params: Promise<{ household
           {isAdmin && (
             <>
               <p className="text-sm text-muted">{de.plan.notStartedAdmin}</p>
-              <ButtonLink href={`/h/${householdId}/manage`}>{de.plan.goToSetup}</ButtonLink>
+              <ButtonLink href="/manage">{de.plan.goToSetup}</ButtonLink>
             </>
           )}
         </Card>

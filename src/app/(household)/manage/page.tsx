@@ -11,7 +11,7 @@ import { loadPeople } from "@/server/queries/household-view";
 import { loadConfigForEditor } from "@/server/services/config";
 import { getHousehold, getOrCreateInvite } from "@/server/services/households";
 import { latestRound, nextRoundStart, scheduleOf, settingsOf, suggestFirstRound } from "@/server/services/rounds";
-import { requireHouseholdMember } from "@/server/session";
+import { requireActiveHousehold } from "@/server/session";
 import { BlockManager } from "./block-editor";
 import { BlockOverview } from "./block-overview";
 import { toEditorBlocks } from "./editor-model";
@@ -27,9 +27,8 @@ export const metadata: Metadata = { title: de.manage.title };
  * admin gets the editors, the invite link and the plan start. Old `/config`,
  * `/members` and `/settings` URLs redirect here (next.config.ts).
  */
-export default async function ManagePage({ params }: { params: Promise<{ householdId: string }> }) {
-  const { householdId } = await params;
-  const { user, membership } = await requireHouseholdMember(householdId);
+export default async function ManagePage() {
+  const { householdId, user, membership } = await requireActiveHousehold("/manage");
   const isAdmin = membership.role === "admin";
   const db = getDb();
   const [household, config, latest, people, invite] = await Promise.all([
@@ -65,7 +64,7 @@ export default async function ManagePage({ params }: { params: Promise<{ househo
           </div>
           <div className="flex flex-wrap gap-2">
             <StartPlan householdId={householdId} {...start} />
-            <ButtonLink href={`/h/${householdId}/manage?tab=members`} variant="ghost" scroll={false}>
+            <ButtonLink href="/manage?tab=members" variant="ghost" scroll={false}>
               {de.manage.inviteMembers}
             </ButtonLink>
           </div>

@@ -7,14 +7,14 @@ import { makeNameOf } from "@/lib/view-helpers";
 import { getDb } from "@/server/db";
 import { handovers, roundBlocks, roundItems, rounds } from "@/server/db/schema";
 import { loadPeople } from "@/server/queries/household-view";
-import { requireHouseholdMember } from "@/server/session";
+import { requireActiveHousehold } from "@/server/session";
 import { rejectHandoverAction } from "../../actions";
 
 export const metadata: Metadata = { title: de.handover.rejectTitle };
 
-export default async function RejectPage({ params }: { params: Promise<{ householdId: string; handoverId: string }> }) {
-  const { householdId, handoverId } = await params;
-  const { user } = await requireHouseholdMember(householdId);
+export default async function RejectPage({ params }: { params: Promise<{ handoverId: string }> }) {
+  const { handoverId } = await params;
+  const { householdId, user } = await requireActiveHousehold(`/reject/${handoverId}`);
   const db = getDb();
   const [row] = await db
     .select({ handover: handovers, round: rounds, block: roundBlocks })
@@ -22,7 +22,7 @@ export default async function RejectPage({ params }: { params: Promise<{ househo
     .innerJoin(rounds, eq(rounds.id, handovers.roundId))
     .innerJoin(roundBlocks, eq(roundBlocks.id, handovers.roundBlockId))
     .where(eq(handovers.id, handoverId));
-  const back = `/h/${householdId}`;
+  const back = "/";
 
   if (
     !row ||

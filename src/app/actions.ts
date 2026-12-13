@@ -6,8 +6,14 @@ import { signOut } from "@/auth";
 import { de } from "@/i18n/de";
 import { runAction, str, type ActionState } from "@/lib/action";
 import { getDb } from "@/server/db";
-import { createHousehold, deleteAccount, joinHousehold, updateDisplayName } from "@/server/services/households";
-import { requireUser } from "@/server/session";
+import {
+  createHousehold,
+  deleteAccount,
+  joinHousehold,
+  listHouseholdsForUser,
+  updateDisplayName,
+} from "@/server/services/households";
+import { requireUser, setActiveHousehold } from "@/server/session";
 
 /** Actions that are not bound to a household. */
 
@@ -22,7 +28,8 @@ export async function createHouseholdAction(_: ActionState, form: FormData): Pro
     });
   });
   if (result?.error) return result;
-  redirect(`/h/${id}/manage`);
+  await setActiveHousehold(id);
+  redirect("/manage");
 }
 
 export async function joinHouseholdAction(_: ActionState, form: FormData): Promise<ActionState> {
@@ -33,7 +40,17 @@ export async function joinHouseholdAction(_: ActionState, form: FormData): Promi
     id = await joinHousehold(getDb(), { userId: user.id, token });
   });
   if (result?.error) return result;
-  redirect(`/h/${id}`);
+  await setActiveHousehold(id);
+  redirect("/");
+}
+
+/** Switches the household the app shows (header switcher, account page). */
+export async function switchHouseholdAction(form: FormData): Promise<void> {
+  const user = await requireUser();
+  const id = str(form, "householdId");
+  const households = await listHouseholdsForUser(getDb(), user.id);
+  if (households.some((h) => h.id === id)) await setActiveHousehold(id);
+  redirect("/");
 }
 
 export async function updateDisplayNameAction(_: ActionState, form: FormData): Promise<ActionState> {
