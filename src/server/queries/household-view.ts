@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte } from "drizzle-orm";
 import { computeFairnessHint, containerDoer, type TaskOccurrence } from "@/domain/fairness";
 import { pausesOn } from "@/domain/plan";
 import { computeRecap, type Recap } from "@/domain/recap";
@@ -455,7 +455,6 @@ export interface HouseholdView {
   people: Person[];
   /** The running round (active, or a paused one that is currently in progress). */
   round: RoundView | null;
-  recap: RecapView | null;
   notifications: NotificationView[];
   unreadCount: number;
   nextRoundStartsAt: Date | null;
@@ -473,19 +472,6 @@ export async function loadHouseholdView(
   const latest = await latestRound(db, householdId);
   const running = latest && latest.startsAt <= now && now < latest.endsAt ? latest : undefined;
 
-  const [previous] = await db
-    .select()
-    .from(rounds)
-    .where(
-      and(
-        eq(rounds.householdId, householdId),
-        ne(rounds.status, "active"),
-        lte(rounds.endsAt, now),
-      ),
-    )
-    .orderBy(desc(rounds.seq))
-    .limit(1);
-
   const round = running ? await loadRoundView(db, running, viewerId, people) : null;
   const notificationRows = await withTargets(db, await listNotifications(db, householdId, viewerId), round);
   return {
@@ -494,7 +480,6 @@ export async function loadHouseholdView(
     viewerRole,
     people,
     round,
-    recap: previous ? await loadRecap(db, previous) : null,
     notifications: notificationRows,
     unreadCount: notificationRows.filter((n) => !n.readAt).length,
     nextRoundStartsAt: nextRoundStart(household, latest),
