@@ -99,7 +99,7 @@ Household
 
 - The admin edits a **draft** at any time. When each round starts, the draft is applied and written into the round as a **frozen snapshot**. Configuration never changes the current round.
 - Pending changes are visibly marked ("from Mon 14 Dec").
-- All members see a **preview "next round, expected"** (who gets which block). "Expected", because due-ness depends on what still gets done in the current round.
+- All members see the **upcoming rounds, expected**, on the plan page (§15): who gets which block, round by round. "Expected", because due-ness depends on what still gets done in the current round; later rounds assume every round before them is completed in full.
 - Exceptions (take effect immediately, as they are not task configuration): inviting/removing members, transferring the admin role, entering pauses (which themselves only affect future rounds).
 
 ## 6. Rounds
@@ -108,7 +108,7 @@ Household
 
 - Fixed length per household, starting on the start weekday at 00:00 in the household's time zone.
 - Rounds run **automatically** one after another; nobody has to start anything.
-- **First round**: the admin sets everything up and clicks "start plan" once. The first round starts on the **next start weekday**; until then the distribution is visible as a preview.
+- **First round**: the admin sets everything up and clicks "start plan" once. The first round starts on the **next start weekday**; until then the distribution is visible on the plan page (§15).
 - **Taking over a running plan**: when starting the plan, the admin can instead pick an **earlier start weekday whose round is still running** (e.g. last Monday with weekly rounds), for households that already run their plan on paper. The first round then runs immediately; everyone who was a member when the plan was started takes part. Rounds that would already have ended cannot be chosen.
 - **Manual first assignment**: when starting the plan, the admin can also assign the blocks of the first round by hand (prefilled with the app's suggestion), in any distribution. From the second round on everything is automatic; the rotation (§8) continues from the manual assignment as if the app had made it.
 
@@ -120,7 +120,7 @@ Household
 
 ### 6.3 Pauses
 
-- **Pausing a person**: one or more **whole future rounds** are selected (not the current one). Each person for themselves, the admin for everyone. Visible to all.
+- **Pausing a person**: one or more **whole future rounds** are selected (not the current one), round by round on the plan page (§15). Each person for themselves, the admin for everyone. Visible to all.
   - Paused people get **no blocks** in those rounds, **cannot receive handovers** and are **not suggested** by the fairness hint. They may still help out.
   - For spontaneous absence during the current round: use handovers.
 - **Pausing the household** (admin only, whole future rounds): the round does not take place and is **frozen**. It does not count towards intervals; the rotation resumes exactly where it stopped. The recap shows "paused".
@@ -214,7 +214,8 @@ No push, no emails (except the magic-link login).
   5. **The others** ("Die anderen"): all other blocks, visually reduced, with a small progress ring; expandable for helping out (check off, undo own check-offs, complain about others'), including orphaned items. Tasks with subtasks look as in "My tasks" (progress pie, count, subtasks indented behind a guide line), only smaller and tighter.
 - Every card has a small comments badge (count) left of its expand chevron; it opens the block's thread in a bottom sheet (§12).
 - **Rewards**: confetti and a short two-note "pling" when checking off, a "Super!" when a card is complete and a full-screen "Alles erledigt!" with a short fanfare once all of one's own tasks of the round are done. The sounds are synthesised in the browser and follow the device's silent mode where the browser allows it.
-- Further areas: next-round preview, pauses, household switcher (icon right next to the household name in the header; lists all households and "create another household").
+- Bottom navigation: **Start**, **Plan**, **Verwalten**. Further: household switcher (icon right next to the household name in the header; lists all households and "create another household").
+- **Plan page** ("Plan"): who does what when, as a grid: one row per round, one column per member (the viewer first, as "Du", marked only in the column head – initial in a filled accent circle, name in the accent; green blocks mean "done" only). The column heads form a row of their own in the style of the date tiles ("von" / "bis" over the dates, initial and name over each member) and stay fixed at the top; the page has no visible title above them. Each row starts with two small calendar tiles for the round's first and last day (day of month over the short month, e.g. "21 Dez" and "27 Dez"; filled in the accent for the running round, hatched when the round is paused, muted when it is over); a thin separator with the month name marks where the start month changes. The page opens with the running round as it stands (blocks with their current holder) as the **top row**. **Scrolling down** shows upcoming rounds as expected, loaded lazily 8 at a time as the end comes near (the first 12 come with the page, at most 52 are planned ahead). Scrolling up stops at the running round: **past rounds** take a deliberate pull beyond the top, like pull-to-refresh ("Ziehen für frühere Runden" → "Loslassen …"; on desktop a fresh wheel or trackpad scroll up at the top – the momentum of scrolling up to the running round does not count; keyboard users get a button on focus). The browser's own pull-to-refresh is off on the page while this is possible. Once pulled, past rounds load 8 at a time while scrolling further up, back to the first round. A cell shows the member's blocks, "frei", or "Pause" on a hatched background. In past rounds each block shows **what got done**: a check when complete, otherwise done/total (amber; red when nothing was done). Blocks held by no current member (orphaned, or a former member's in past rounds) get a column "Andere"; a round that does not take place (household pause, or everyone paused) is one hatched box across all member columns ("Pause · ganzer Haushalt" / "alle pausiert"). Tapping a cell opens a bottom sheet with that member's blocks and (due) tasks and subtasks in that round, ticked off as they were done in past and running rounds; in an upcoming round it also holds the **pause switch** (one's own cell; the admin's every cell). Tapping a round's date tile (admin) or its pause box opens the round's pause sheet: the switch for the whole round (admin only) and the members' pause switches (one's own; the admin's all). Changes apply immediately and recompute the upcoming rounds.
 - **Manage page** ("Haushalt verwalten"): one central place with tabs for the configuration (blocks & tasks), members & invitation, and the household settings. Every member sees it read-only (§3); only the admin gets the editors, the invite link, the member actions and the "start plan" step while the plan has not started.
 - **Block editor** (admin): blocks are cards listing their tasks, without any settings in the list. Tapping a task opens a bottom sheet with its name, description, interval ("Wiederholen", collapsed by default) and subtasks; a subtask opens in the same sheet with a way back. Press-and-hold and drag (mouse: just drag) reorders blocks, tasks and subtasks; swiping left deletes after a confirmation; a pencil next to a title toggles renaming; a floating + button opens a small menu to create a block or a task. Keyboard: Alt+↑/↓ moves the focused row, Delete deletes it.
 
@@ -292,7 +293,7 @@ These points were not asked individually but were fixed while writing the spec, 
 5. Orphaned items cannot be handed over.
 6. Reasons for handovers and complaints: max. 280 characters.
 7. Changing the start weekday: the first round after the change starts at the end of the current round and ends on the new start weekday closest to its regular end (transition round). Changing the round length takes effect from the next round.
-8. Pauses are selected as rounds in the UI and stored internally as a date range. A person counts as paused for a round if its start date lies within the range.
+8. Pauses are selected as rounds in the UI and stored internally as a date range. A person counts as paused for a round if its start date lies within the range. Un-pausing one round of a longer pause splits the range around it.
 9. If all members are individually paused, the round counts as a household pause (frozen).
 10. The fairness hint can be dismissed per round.
 

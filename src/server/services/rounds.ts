@@ -1,8 +1,16 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max } from "drizzle-orm";
 import type { ConfigBlock } from "@/domain/config";
-import { computeDueBlocks, type DueBlock } from "@/domain/due";
-import { distributeWithFixed, type DistributionResult } from "@/domain/distribution";
-import { firstRoundStart, localDate, roundEnd, type ScheduleSettings } from "@/domain/schedule";
+import {
+  attendanceOf,
+  pausesOn,
+  planRound,
+  projectRounds,
+  type PauseRange,
+  type PlanHistory,
+  type PlanningState,
+  type RoundPlan,
+} from "@/domain/plan";
+import { firstRoundStart, localDate, projectRoundStarts, roundEnd, type ScheduleSettings } from "@/domain/schedule";
 import type { Db, Executor } from "../db";
 import {
   blocks,
@@ -62,29 +70,8 @@ export function nextRoundStart(household: Household, latest: Round | undefined):
 }
 
 // ---------------------------------------------------------------------------
-// Planning (shared by round creation and the preview)
+// Planning (shared by round creation and the plan page)
 // ---------------------------------------------------------------------------
-
-export interface PlanningState {
-  activeSeq: number;
-  /** Members at round start in join order, with pause flag. */
-  members: { userId: string; paused: boolean }[];
-  householdPaused: boolean;
-  config: ConfigBlock[];
-  lastCompleted: Map<string, number>;
-  lastAssigned: Map<string, Map<string, number>>;
-  lastExtra: Map<string, number>;
-  /** Blocks assigned by hand (block id → user id); only for the first active round. */
-  fixedAssignments: Map<string, string>;
-}
-
-export interface RoundPlan {
-  paused: boolean;
-  activeSeq: number | null;
-  members: { userId: string; paused: boolean }[];
-  due: DueBlock[];
-  distribution: DistributionResult | null;
-}
 
 export async function loadConfig(db: Executor, householdId: string): Promise<ConfigBlock[]> {
   const blockRows = await db
@@ -127,23 +114,15 @@ export async function loadConfig(db: Executor, householdId: string): Promise<Con
   });
 }
 
-/**
- * Collects everything needed to plan the round starting at `start`. All
- * non-paused rounds so far count as history – for the preview this includes
- * the current round as if it closed with its current state.
- */
-export async function loadPlanningState(
-  db: Executor,
-  household: Household,
-  start: Date,
-): Promise<PlanningState> {
+/** Members taking part in the rotation of the round starting at `start`, in join order. */
+async function loadRotationMembers(db: Executor, household: Household, start: Date): Promise<string[]> {
   // New members join the rotation with the next round. A first round that was
   // backdated (SPEC §6.1) still includes everyone who joined before the plan
   // was started.
   const first = !(await latestRound(db, household.id));
   const joinedBy =
     first && household.planStartedAt && household.planStartedAt > start ? household.planStartedAt : start;
-  const memberRows = await db
+  const rows = await db
     .select({ userId: memberships.userId })
     .from(memberships)
     .where(
@@ -154,16 +133,23 @@ export async function loadPlanningState(
       ),
     )
     .orderBy(asc(memberships.joinedAt), asc(memberships.id));
+  return rows.map((r) => r.userId);
+}
 
-  const day = localDate(start, household.timezone);
-  const pauseRows = await db
-    .select({ userId: pauses.userId })
+/** Pauses that touch the rounds starting between `fromDay` and `toDay` (inclusive, YYYY-MM-DD). */
+export async function loadPauses(db: Executor, householdId: string, fromDay: string, toDay: string): Promise<PauseRange[]> {
+  return db
+    .select({ userId: pauses.userId, fromDate: pauses.fromDate, toDate: pauses.toDate })
     .from(pauses)
-    .where(and(eq(pauses.householdId, household.id), lte(pauses.fromDate, day), gte(pauses.toDate, day)));
-  const householdPaused = pauseRows.some((p) => p.userId === null);
-  const pausedUsers = new Set(pauseRows.map((p) => p.userId));
-  const members = memberRows.map((m) => ({ userId: m.userId, paused: householdPaused || pausedUsers.has(m.userId) }));
+    .where(and(eq(pauses.householdId, householdId), lte(pauses.fromDate, toDay), gte(pauses.toDate, fromDay)));
+}
 
+/**
+ * The rotation's memory: all non-paused rounds so far count as history. For
+ * the plan page this includes the current round as if it closed with its
+ * current state.
+ */
+async function loadPlanHistory(db: Executor, household: Household): Promise<PlanHistory> {
   const [{ value: maxActiveSeq }] = await db
     .select({ value: max(rounds.activeSeq) })
     .from(rounds)
@@ -207,8 +193,6 @@ export async function loadPlanningState(
   const activeSeq = (maxActiveSeq ?? 0) + 1;
   return {
     activeSeq,
-    members,
-    householdPaused,
     config: await loadConfig(db, household.id),
     lastCompleted: new Map(
       completedRows.filter((r) => r.seq !== null).map((r) => [r.taskId, r.seq as number]),
@@ -219,29 +203,63 @@ export async function loadPlanningState(
   };
 }
 
-export function planRound(state: PlanningState): RoundPlan {
-  const active = state.members.filter((m) => !m.paused).map((m) => m.userId);
-  if (state.householdPaused || active.length === 0) {
-    return {
-      paused: true,
-      activeSeq: null,
-      members: state.members.map((m) => ({ ...m, paused: true })),
-      due: [],
-      distribution: null,
-    };
-  }
-  const due = computeDueBlocks(state.config, state.lastCompleted, state.activeSeq);
-  const distribution = distributeWithFixed(
-    {
-      activeSeq: state.activeSeq,
-      members: active,
-      blocks: due.map((b) => b.id),
-      lastAssigned: state.lastAssigned,
-      lastExtra: state.lastExtra,
-    },
-    state.fixedAssignments,
+/** Collects everything needed to plan the round starting at `start`. */
+export async function loadPlanningState(
+  db: Executor,
+  household: Household,
+  start: Date,
+): Promise<PlanningState> {
+  const memberIds = await loadRotationMembers(db, household, start);
+  const day = localDate(start, household.timezone);
+  const paused = pausesOn(await loadPauses(db, household.id, day, day), day);
+  return { ...(await loadPlanHistory(db, household)), ...attendanceOf(memberIds, paused) };
+}
+
+/** Most upcoming rounds the plan page shows (and pauses can be set for). */
+export const MAX_UPCOMING_ROUNDS = 52;
+
+export interface UpcomingRound {
+  startsAt: Date;
+  endsAt: Date;
+  /** Local start date (YYYY-MM-DD); pauses refer to it. */
+  day: string;
+  /** A pause of the whole household covers this round. */
+  householdPause: boolean;
+  /** Members with a pause of their own in this round. */
+  pausedUserIds: string[];
+  plan: RoundPlan;
+}
+
+/**
+ * The next `count` rounds as they are expected to be: due blocks and who gets
+ * them, assuming every round is completed in full (SPEC §5.3, §15). The first
+ * one is the round that starts next; the running round is not included.
+ */
+export async function projectUpcomingRounds(
+  db: Executor,
+  household: Household,
+  count: number,
+): Promise<UpcomingRound[]> {
+  const start = nextRoundStart(household, await latestRound(db, household.id));
+  if (!start || count < 1) return [];
+  const schedule = scheduleOf(settingsOf(household));
+  const starts = projectRoundStarts(start, schedule, Math.min(count, MAX_UPCOMING_ROUNDS));
+  const days = starts.map((s) => localDate(s, household.timezone));
+  const memberIds = await loadRotationMembers(db, household, start);
+  const pauseRows = await loadPauses(db, household.id, days[0], days[days.length - 1]);
+  const paused = days.map((day) => pausesOn(pauseRows, day));
+  const plans = projectRounds(
+    await loadPlanHistory(db, household),
+    paused.map((p) => attendanceOf(memberIds, p)),
   );
-  return { paused: false, activeSeq: state.activeSeq, members: state.members, due, distribution };
+  return starts.map((startsAt, i) => ({
+    startsAt,
+    endsAt: roundEnd(startsAt, schedule),
+    day: days[i],
+    householdPause: paused[i].household,
+    pausedUserIds: memberIds.filter((id) => paused[i].userIds.has(id)),
+    plan: plans[i],
+  }));
 }
 
 /**

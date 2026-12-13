@@ -27,10 +27,11 @@ export const HomeIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M5 9.5V21h14V9.5" />
   </Icon>
 );
-export const EyeIcon = (p: SVGProps<SVGSVGElement>) => (
+export const CalendarIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
-    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-    <circle cx="12" cy="12" r="3" />
+    <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+    <path d="M3.5 10h17M8 3v4M16 3v4" />
+    <path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01" strokeWidth="2.4" />
   </Icon>
 );
 export const PauseIcon = (p: SVGProps<SVGSVGElement>) => (
