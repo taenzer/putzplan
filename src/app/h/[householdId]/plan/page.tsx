@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ButtonLink, Card, PageTitle } from "@/components/ui";
+import { ButtonLink, Card, PageIntro } from "@/components/ui";
 import { de } from "@/i18n/de";
 import { getDb } from "@/server/db";
 import { hasPastPlanRounds, loadPeople, loadPlan } from "@/server/queries/household-view";
@@ -33,7 +33,7 @@ export default async function PlanPage({ params }: { params: Promise<{ household
   if (!rounds) {
     return (
       <div>
-        <PageTitle>{de.plan.title}</PageTitle>
+        <PageIntro title={de.plan.title} />
         <Card className="space-y-3">
           <p className="font-semibold">{de.plan.notStarted}</p>
           {isAdmin && (
@@ -64,8 +64,7 @@ export default async function PlanPage({ params }: { params: Promise<{ household
 
   return (
     <div>
-      {/* The grid's column heads take the place of a visible title, so they stay at the top. */}
-      <h1 className="sr-only">{de.plan.title}</h1>
+      <PageIntro title={de.plan.title} />
       <PlanView model={model} />
     </div>
   );

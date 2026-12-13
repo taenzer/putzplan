@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { BottomNav } from "@/components/bottom-nav";
 import { HouseholdSwitcher } from "@/components/household-switcher";
 import { UserIcon } from "@/components/icons";
+import { PageSubtitle } from "@/components/page-subtitle";
 import { de } from "@/i18n/de";
 import { getDb } from "@/server/db";
 import { getHousehold, listHouseholdsForUser } from "@/server/services/households";
@@ -32,8 +33,10 @@ export default async function HouseholdLayout({
       >
         <div className="mx-auto flex max-w-xl items-center gap-2 px-4 py-3">
           <div className="flex min-w-0 flex-1 items-center gap-0.5">
-            <Link href={base} className="min-w-0 truncate text-lg font-bold">
-              {household.name}
+            {/* Name and page title together are as tall as the switcher button, so the bar keeps its height. */}
+            <Link href={base} className="min-w-0">
+              <span className="block truncate text-lg font-bold leading-[22px]">{household.name}</span>
+              <PageSubtitle />
             </Link>
             <HouseholdSwitcher
               currentId={householdId}

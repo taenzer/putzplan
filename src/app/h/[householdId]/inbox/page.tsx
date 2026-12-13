@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { InboxList } from "@/components/inbox";
 import { MarkReadOnView } from "@/components/mark-read";
-import { PageTitle } from "@/components/ui";
+import { PageIntro } from "@/components/ui";
 import { de } from "@/i18n/de";
 import { collectRejectable, makeNameOf } from "@/lib/view-helpers";
 import { getDb } from "@/server/db";
@@ -16,7 +16,7 @@ export default async function InboxPage({ params }: { params: Promise<{ househol
   const view = await loadHouseholdView(getDb(), householdId, user.id, membership.role);
   return (
     <div>
-      <PageTitle>{de.inbox.title}</PageTitle>
+      <PageIntro title={de.inbox.title} />
       <InboxList
         items={view.notifications}
         timezone={view.household.timezone}

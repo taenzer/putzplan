@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { DateTime } from "luxon";
 import { firstRoundStartOptions } from "@/domain/schedule";
 import { Tabs } from "@/components/tabs";
-import { ButtonLink, Card, Notice, PageTitle } from "@/components/ui";
+import { ButtonLink, Card, Notice, PageIntro } from "@/components/ui";
 import { de } from "@/i18n/de";
 import { formatDayLong, isoDay } from "@/lib/format";
 import { getDb } from "@/server/db";
@@ -47,11 +47,9 @@ export default async function ManagePage({ params }: { params: Promise<{ househo
 
   return (
     <div>
-      <PageTitle
-        sub={next && latest ? de.manage.pendingInfo(formatDayLong(next, tz)) : de.manage.pendingInfoNotStarted}
-      >
-        {de.manage.title}
-      </PageTitle>
+      <PageIntro title={de.manage.title}>
+        {next && latest ? de.manage.pendingInfo(formatDayLong(next, tz)) : de.manage.pendingInfoNotStarted}
+      </PageIntro>
 
       {!isAdmin && (
         <div className="mb-4">

@@ -76,6 +76,20 @@ export function PageTitle({ children, sub }: { children: ReactNode; sub?: ReactN
   );
 }
 
+/**
+ * Heading of a household page. Its title is shown in the top bar under the
+ * household name, so here it is for screen readers only; `children` is an
+ * optional intro line.
+ */
+export function PageIntro({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <header className={children ? "mb-4" : undefined}>
+      <h1 className="sr-only">{title}</h1>
+      {children && <p className="text-sm text-muted">{children}</p>}
+    </header>
+  );
+}
+
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mb-2 mt-6 flex items-baseline justify-between gap-2">
