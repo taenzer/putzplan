@@ -184,6 +184,7 @@ There is deliberately **no algorithmic workload balancing**. Fairness for rare t
 
 ## 13. Recap
 
+- **Deferred:** not shown in this version; it returns with the statistics of the next version. What follows describes it as planned.
 - Shown at the top of the home screen during the **entire following round** (collapsible), visible to all.
 - Content:
   1. **Completion rate per person**: completed / responsible leaves at the end of the round (regardless of who completed them), plus "done for others: n". Paused people are shown as "paused".
@@ -209,7 +210,7 @@ No push, no emails (except the magic-link login).
 - **Home screen** from top to bottom:
   1. **Round and progress**: "Runde 7 (14.12.–20.12.)" with a countdown to the end of the round (whole days while at least one day is left, then hh:mm:ss; its colour shows the urgency and turns neutral once everything is done) and a progress bar of the viewer's top-level tasks ("3/9 erledigt"; a task with subtasks counts once; complained tasks in yellow).
   2. **Notifications** ("Benachrichtigungen", §14)
-  3. Recap of the previous round (collapsible)
+  3. Recap of the previous round (collapsible) – deferred to the next version (§13)
   4. **My tasks** ("Meine Aufgaben"): own blocks plus individually taken-over items as collapsed cards with a progress ring (all leaves; complained ones in yellow). Expanding a card lists its tasks to check off; subtasks are indented under their task, descriptions sit behind an ⓘ icon, check-offs by someone else show their initial and "erledigt von …" and open the complaint form when tapped. **Press and hold** a task or subtask (desktop: right-click) to hand it over, or a card's header to hand over the whole block; a bottom sheet asks for the recipient and the reason (§10). A handover to the viewer shows as a note at the top of the expanded card with a "Zurückweisen" button. Fairness hints sit under their task and open the same handover sheet, pre-filled.
   5. **The others** ("Die anderen"): all other blocks, visually reduced, with a small progress ring; expandable for helping out (check off, undo own check-offs, complain about others'), including orphaned items. Tasks with subtasks look as in "My tasks" (progress pie, count, subtasks indented behind a guide line), only smaller and tighter.
 - Every card has a small comments badge (count) left of its expand chevron; it opens the block's thread in a bottom sheet (§12).

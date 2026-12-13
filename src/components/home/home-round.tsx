@@ -64,18 +64,10 @@ function stats(items: HomeItem[], overrides: Overrides) {
 
 /**
  * The home screen of a running round (SPEC §15): time left and own progress,
- * notifications, the recap, the viewer's tasks and everyone else's blocks for
+ * notifications, the viewer's tasks and everyone else's blocks for
  * helping out. Checking off is optimistic and rewarded with confetti.
  */
-export function HomeRound({
-  model,
-  notifications,
-  recap,
-}: {
-  model: HomeRoundModel;
-  notifications: HomeNotification[];
-  recap?: ReactNode;
-}) {
+export function HomeRound({ model, notifications }: { model: HomeRoundModel; notifications: HomeNotification[] }) {
   const { householdId, viewerId } = model;
   const [overrides, setOverride] = useOptimistic<Overrides, { id: string; state: LeafState }>(
     {},
@@ -545,8 +537,6 @@ export function HomeRound({
 
       <Notifications householdId={householdId} items={notifications} onOpen={openBlock} />
 
-      {recap}
-
       <section className="flex flex-col gap-2.5">
         <h2 className="text-[15px] font-bold">{de.home.myTasks}</h2>
         {model.paused && <Notice>{de.home.youArePaused}</Notice>}
@@ -614,9 +604,12 @@ export function HomeRound({
   );
 }
 
-/** My progress: done part in the accent, complained part in yellow; the label inverts over the fill. */
+/**
+ * My progress: done part in the accent, complained part in yellow; the label
+ * inverts over the fill. Nothing to do (0/0) counts as all done.
+ */
 function ProgressBar({ done, flagged, total }: { done: number; flagged: number; total: number }) {
-  const pct = total ? (done / total) * 100 : 0;
+  const pct = total ? (done / total) * 100 : 100;
   const flagPct = total ? (flagged / total) * 100 : 0;
   const label = de.home.doneCount(done, total);
   return (

@@ -529,7 +529,7 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
     await expectError(getOrCreateInvite(db, { userId: D, householdId: household, now: T0 }), "not_admin");
   });
 
-  it("builds the home view with recap and fairness hints", async () => {
+  it("builds the home view with fairness hints, and the recap of the last round", async () => {
     // Two-person household with a single weekly task.
     await resetDb(db);
     const P = await createUser(db, "Pia");
@@ -559,9 +559,11 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
     const task = view.round!.blocks[0].items[0];
     expect(task.hint).toEqual({ streak: 2, suggestedUserId: S, roundsAgo: null });
 
-    // Recap of round 2 shows the handover.
-    expect(view.recap!.handovers).toMatchObject([{ from: S, to: F, reason: "Hab Prüfungen", rejected: false }]);
-    expect(view.recap!.members.find((m) => m.userId === F)).toMatchObject({ responsibleTotal: 1, responsibleDone: 1 });
+    // Recap of round 2 (not on the home screen for now) shows the handover.
+    const [closed2] = await db.select().from(rounds).where(eq(rounds.id, r2.id));
+    const recap = await loadRecap(db, closed2);
+    expect(recap.handovers).toMatchObject([{ from: S, to: F, reason: "Hab Prüfungen", rejected: false }]);
+    expect(recap.members.find((m) => m.userId === F)).toMatchObject({ responsibleTotal: 1, responsibleDone: 1 });
     expect(view.people.map((p) => p.name)).toEqual(["Pia", "Quinn"]);
   });
 
