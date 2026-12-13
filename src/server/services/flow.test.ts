@@ -2,8 +2,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { createUser, hasTestDb, resetDb, testDb } from "@/test/db";
-import { events, notifications, roundBlocks, roundItems, roundMembers, rounds, users } from "../db/schema";
-import { loadHouseholdView, loadPreview, loadRecap } from "../queries/household-view";
+import { events, notifications, pauses, roundBlocks, roundItems, roundMembers, rounds, users } from "../db/schema";
+import {
+  loadHouseholdView,
+  loadPastPlanRounds,
+  loadPlan,
+  loadRecap,
+  loadUpcomingPlanRounds,
+} from "../queries/household-view";
 import { createBlock, createTask, updateTask } from "./config";
 import { addComment, deleteComment, editComment } from "./comments";
 import { handOver, rejectHandover } from "./handovers";
@@ -17,7 +23,7 @@ import {
 } from "./households";
 import { checkItem, complainItem, uncheckItem } from "./items";
 import { markRead } from "./notifications";
-import { addPause, removePause } from "./pauses";
+import { setRoundPause } from "./pauses";
 import { advanceRounds, currentRound, latestRound } from "./rounds";
 
 const TZ = "Europe/Berlin";
@@ -287,16 +293,28 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
 
   it("respects member and household pauses", async () => {
     await advanceTo(R1);
-    await expectError(
-      addPause(db, { actorId: C, householdId: household, targetUserId: C, fromDate: "2026-12-07", toDate: "2026-12-07", now: R1 }),
-      "pause_in_past",
-    );
-    await expectError(
-      addPause(db, { actorId: C, householdId: household, targetUserId: B, fromDate: "2026-12-14", toDate: "2026-12-14", now: R1 }),
-      "not_admin",
-    );
-    await addPause(db, { actorId: C, householdId: household, targetUserId: C, fromDate: "2026-12-14", toDate: "2026-12-14", now: R1 });
-    await addPause(db, { actorId: A, householdId: household, targetUserId: null, fromDate: "2026-12-21", toDate: "2026-12-21", now: R1 });
+    const pause = (targetUserId: string | null, day: string, actorId = targetUserId ?? A, paused = true) =>
+      setRoundPause(db, { actorId, householdId: household, targetUserId, day, paused });
+    await expectError(pause(C, "2026-12-07"), "pause_in_past");
+    await expectError(pause(B, "2026-12-14", C), "not_admin");
+    await expectError(pause(null, "2026-12-14", C), "not_admin");
+    await expectError(pause(C, "2026-12-15"), "invalid_input");
+    await pause(C, "2026-12-14");
+    await pause(C, "2026-12-14"); // idempotent
+    await pause(null, "2026-12-21", A);
+    expect(await db.select().from(pauses).where(eq(pauses.householdId, household))).toHaveLength(2);
+
+    // The plan shows the pauses: C sits out round 2, round 3 does not take place.
+    const plan = (await loadPlan(db, household, 3, R1))!;
+    expect(plan.map((r) => [r.phase, r.number, r.paused])).toEqual([
+      ["running", 1, false],
+      ["upcoming", 2, false],
+      ["upcoming", null, true],
+      ["upcoming", 3, false],
+    ]);
+    expect(plan[1].pausedUserIds).toEqual([C]);
+    expect(plan[1].blocks.map((b) => b.userId)).not.toContain(C);
+    expect(plan[2].householdPause).toBe(true);
 
     const r2 = await advanceTo(R2);
     const members = await db.select().from(roundMembers).where(eq(roundMembers.roundId, r2.id));
@@ -310,6 +328,8 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
       handOver(db, { userId: someBlock.holderId!, roundBlockId: someBlock.id, toUserId: C, reason: "x", now: R2 }),
       "invalid_target",
     );
+    // The running round cannot be un-paused anymore.
+    await expectError(pause(C, "2026-12-14", C, false), "pause_in_past");
 
     await advanceRounds(db, household, R3);
     const r3 = (await latestRound(db, household))!;
@@ -321,21 +341,102 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
     expect(r4.activeSeq).toBe(3);
   });
 
-  it("lets members remove the future part of their pause", async () => {
+  it("un-pauses single rounds of a longer pause", async () => {
     await advanceTo(R1);
-    const pauseId = await addPause(db, {
-      actorId: B,
-      householdId: household,
-      targetUserId: B,
-      fromDate: "2026-12-14",
-      toDate: "2026-12-28",
-      now: R1,
-    });
+    await db
+      .insert(pauses)
+      .values({ householdId: household, userId: B, fromDate: "2026-12-14", toDate: "2026-12-28", createdBy: B });
     await advanceTo(R2);
-    await removePause(db, { actorId: B, pauseId, now: R2 });
+    await setRoundPause(db, { actorId: B, householdId: household, targetUserId: B, day: "2026-12-21", paused: false });
+    const ranges = await db.select().from(pauses).where(eq(pauses.householdId, household));
+    expect(ranges.map((p) => [p.fromDate, p.toDate]).sort()).toEqual([
+      ["2026-12-14", "2026-12-20"],
+      ["2026-12-22", "2026-12-28"],
+    ]);
+
+    const pausedIn = async (round: { id: string }) =>
+      (await db.select().from(roundMembers).where(eq(roundMembers.roundId, round.id))).find((m) => m.userId === B)
+        ?.paused;
+    expect(await pausedIn(await advanceTo(R3))).toBe(false);
+    expect(await pausedIn(await advanceTo(R4))).toBe(true);
+
+    // The admin can un-pause others, too.
+    await setRoundPause(db, { actorId: A, householdId: household, targetUserId: B, day: "2027-01-04", paused: true });
+    await setRoundPause(db, { actorId: A, householdId: household, targetUserId: B, day: "2027-01-04", paused: false });
+    expect(
+      (await db.select().from(pauses).where(eq(pauses.householdId, household))).map((p) => p.toDate).sort(),
+    ).toEqual(["2026-12-20", "2026-12-28"]);
+  });
+
+  it("projects upcoming rounds the way they are then created", async () => {
+    const r1 = await advanceTo(R1);
+    await completeAll(r1.id, R1);
+    const plan = (await loadPlan(db, household, 3, R1))!;
+    expect(plan[0]).toMatchObject({ phase: "running", number: 1 });
+    expect(plan[0].blocks.every((b) => b.done === b.total)).toBe(true);
+
+    const expectedBlocks = (i: number) =>
+      plan[i].blocks.map((b) => ({ name: b.name, userId: b.userId, tasks: b.tasks.map((t) => t.name) }));
+    const actualBlocks = async (roundId: string) => {
+      const items = await itemsOf(roundId);
+      return (await db.select().from(roundBlocks).where(eq(roundBlocks.roundId, roundId)))
+        .sort((a, b) => a.position - b.position)
+        .map((b) => ({
+          name: b.name,
+          userId: b.assignedUserId,
+          tasks: items
+            .filter((i) => i.roundBlockId === b.id && i.parentItemId === null)
+            .sort((x, y) => x.position - y.position)
+            .map((i) => i.name),
+        }));
+    };
+
+    const r2 = await advanceTo(R2);
+    expect(await actualBlocks(r2.id)).toEqual(expectedBlocks(1));
+    await completeAll(r2.id, R2);
     const r3 = await advanceTo(R3);
-    const members = await db.select().from(roundMembers).where(eq(roundMembers.roundId, r3.id));
-    expect(members.find((m) => m.userId === B)?.paused).toBe(false);
+    expect(await actualBlocks(r3.id)).toEqual(expectedBlocks(2));
+    await completeAll(r3.id, R3);
+    const r4 = await advanceTo(R4);
+    expect(await actualBlocks(r4.id)).toEqual(expectedBlocks(3));
+  });
+
+  it("loads past rounds page by page, with what got done", async () => {
+    const r1 = await advanceTo(R1);
+    await completeAll(r1.id, R1, ["Spülen"]);
+    await setRoundPause(db, { actorId: A, householdId: household, targetUserId: null, day: "2026-12-14", paused: true });
+    await advanceRounds(db, household, R2);
+    const r3 = await advanceTo(R3);
+
+    // Newest first, the running round excluded.
+    const first = await loadPastPlanRounds(db, household, r3.startsAt, 1, R3);
+    expect(first.rounds.map((r) => [r.phase, r.number, r.paused, r.householdPause])).toEqual([
+      ["past", null, true, true],
+    ]);
+    expect(first.more).toBe(true);
+    const second = await loadPastPlanRounds(db, household, first.rounds[0].startsAt, 1, R3);
+    expect(second.rounds.map((r) => r.key)).toEqual([r1.id]);
+    expect(second.more).toBe(false);
+
+    // Everything but "Spülen" got done in round 1.
+    const blocks = second.rounds[0].blocks;
+    const total = blocks.reduce((sum, b) => sum + b.total, 0);
+    expect(blocks.reduce((sum, b) => sum + b.done, 0)).toBe(total - 1);
+    const spuelen = blocks.flatMap((b) => b.tasks).find((t) => t.name === "Spülen")!;
+    expect(spuelen.done).toBe(false);
+  });
+
+  it("loads upcoming rounds in slices of the same projection", async () => {
+    await advanceTo(R1);
+    const all = await loadUpcomingPlanRounds(db, household, 0, 4);
+    const tail = await loadUpcomingPlanRounds(db, household, 2, 2);
+    expect(tail.rounds.map((r) => r.key)).toEqual(all.rounds.slice(2).map((r) => r.key));
+    expect(tail.rounds.map((r) => r.blocks.map((b) => b.userId))).toEqual(
+      all.rounds.slice(2).map((r) => r.blocks.map((b) => b.userId)),
+    );
+    expect(tail.more).toBe(true);
+    expect((await loadUpcomingPlanRounds(db, household, 50, 8)).rounds).toHaveLength(2);
+    expect((await loadUpcomingPlanRounds(db, household, 50, 8)).more).toBe(false);
   });
 
   it("orphans open items when someone leaves", async () => {
@@ -351,7 +452,7 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
     await checkItem(db, { userId: C, itemId: leaf.id, now: R1 });
   });
 
-  it("applies configuration changes from the next round and shows a preview", async () => {
+  it("applies configuration changes from the next round and shows them in the plan", async () => {
     const r1 = await advanceTo(R1);
     const balcony = await createBlock(db, { userId: A, householdId: household, name: "Balkon" });
     await createTask(db, { userId: A, blockId: balcony, name: "Fegen" });
@@ -370,9 +471,11 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
     expect((await item(r1.id, "Spülen")).name).toBe("Spülen");
     expect((await item(r1.id, "Spülen")).description).toBeNull();
 
-    const preview = await loadPreview(db, household);
-    expect(preview!.startsAt).toEqual(r1.endsAt);
-    expect(preview!.blocks.map((b) => b.name)).toContain("Balkon");
+    const plan = (await loadPlan(db, household, 1, R1))!;
+    expect(plan.map((r) => r.phase)).toEqual(["running", "upcoming"]);
+    expect(plan[0].blocks.map((b) => b.name)).not.toContain("Balkon");
+    expect(plan[1].startsAt).toEqual(r1.endsAt);
+    expect(plan[1].blocks.map((b) => b.name)).toContain("Balkon");
 
     const r2 = await advanceTo(R2);
     expect((await db.select().from(roundBlocks).where(eq(roundBlocks.roundId, r2.id))).map((b) => b.name)).toContain(

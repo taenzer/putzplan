@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, ne } from "drizzle-orm";
 import { computeFairnessHint, containerDoer, type TaskOccurrence } from "@/domain/fairness";
+import { pausesOn } from "@/domain/plan";
 import { computeRecap, type Recap } from "@/domain/recap";
-import { projectRoundStarts, roundEnd } from "@/domain/schedule";
+import { localDate } from "@/domain/schedule";
 import type { Executor } from "../db";
 import {
   comments,
@@ -20,13 +21,13 @@ import { listNotifications } from "../services/notifications";
 import { getHousehold } from "../services/households";
 import {
   latestRound,
-  loadPlanningState,
+  loadPauses,
+  MAX_UPCOMING_ROUNDS,
   nextRoundStart,
-  planRound,
-  scheduleOf,
-  settingsOf,
+  projectUpcomingRounds,
   type Household,
   type Round,
+  type UpcomingRound,
 } from "../services/rounds";
 
 // ---------------------------------------------------------------------------
@@ -501,41 +502,219 @@ export async function loadHouseholdView(
 }
 
 // ---------------------------------------------------------------------------
-// Preview of the next round (SPEC §5.3)
+// Plan: past rounds, the running round and the upcoming ones (SPEC §5.3, §6.3, §15)
 // ---------------------------------------------------------------------------
 
-export interface PreviewView {
-  startsAt: Date;
-  endsAt: Date;
-  paused: boolean;
-  pausedUserIds: string[];
-  blocks: { blockId: string; name: string; userId: string | null; tasks: { name: string; subtasks: string[] }[] }[];
+export interface PlanTaskView {
+  name: string;
+  description: string | null;
+  /** Always false in upcoming rounds; a task with subtasks is done once all of them are. */
+  done: boolean;
+  subtasks: { name: string; description: string | null; done: boolean }[];
 }
 
-export async function loadPreview(db: Executor, householdId: string): Promise<PreviewView | null> {
-  const household = await getHousehold(db, householdId);
-  const latest = await latestRound(db, householdId);
-  const start = nextRoundStart(household, latest);
-  if (!start) return null;
-  const plan = planRound(await loadPlanningState(db, household, start));
+export interface PlanBlockView {
+  id: string;
+  name: string;
+  /** Holder in a stored round (last holder for past ones), expected assignee in upcoming ones; null = orphaned. */
+  userId: string | null;
+  tasks: PlanTaskView[];
+  done: number;
+  total: number;
+}
+
+/** Where a round stands: over, running right now, or expected. */
+export type PlanPhase = "past" | "running" | "upcoming";
+
+export interface PlanRoundView {
+  /** Round id, or the start date of an upcoming round. */
+  key: string;
+  /** Active sequence number ("Runde n"); null if the round is paused. */
+  number: number | null;
+  startsAt: Date;
+  endsAt: Date;
+  phase: PlanPhase;
+  /** Start date (YYYY-MM-DD) of an upcoming round, which pauses refer to; null otherwise. */
+  day: string | null;
+  /** The round does not take place (household paused, or everyone is). */
+  paused: boolean;
+  /** A pause of the whole household covers the round. */
+  householdPause: boolean;
+  /** Members paused in this round (their own pauses). */
+  pausedUserIds: string[];
+  /** Members taking part in the rotation of this round. */
+  memberIds: string[];
+  blocks: PlanBlockView[];
+}
+
+/** A page of rounds, and whether there are more in that direction. */
+export interface PlanRoundsPage {
+  rounds: PlanRoundView[];
+  more: boolean;
+}
+
+/** Leaves of a task: the task itself, or its subtasks. */
+function countLeaves(tasks: PlanTaskView[]): { done: number; total: number } {
+  let done = 0;
+  let total = 0;
+  for (const task of tasks) {
+    const leaves = task.subtasks.length > 0 ? task.subtasks : [task];
+    total += leaves.length;
+    done += leaves.filter((l) => l.done).length;
+  }
+  return { done, total };
+}
+
+/** Stored rounds (running or past) as they stand, with their blocks, tasks and pauses. */
+async function storedPlanRounds(db: Executor, roundRows: Round[], phase: PlanPhase): Promise<PlanRoundView[]> {
+  if (roundRows.length === 0) return [];
+  const ids = roundRows.map((r) => r.id);
+  const [blockRows, itemRows, memberRows] = await Promise.all([
+    db.select().from(roundBlocks).where(inArray(roundBlocks.roundId, ids)).orderBy(asc(roundBlocks.position)),
+    db.select().from(roundItems).where(inArray(roundItems.roundId, ids)).orderBy(asc(roundItems.position)),
+    db.select().from(roundMembers).where(inArray(roundMembers.roundId, ids)),
+  ]);
+  // Household pauses explain paused rounds ("ganzer Haushalt" vs. everyone paused).
+  const dayOf = (round: Round) => localDate(round.startsAt, round.settings.timezone);
+  const pausedDays = roundRows.filter((r) => r.status === "paused").map(dayOf).sort();
+  const pauseRows =
+    pausedDays.length > 0
+      ? await loadPauses(db, roundRows[0].householdId, pausedDays[0], pausedDays[pausedDays.length - 1])
+      : [];
+
+  return roundRows.map((round) => {
+    const paused = round.status === "paused";
+    const items = itemRows.filter((i) => i.roundId === round.id);
+    const members = memberRows.filter((m) => m.roundId === round.id);
+    return {
+      key: round.id,
+      number: round.activeSeq,
+      startsAt: round.startsAt,
+      endsAt: round.endsAt,
+      phase,
+      day: null,
+      paused,
+      householdPause: paused && pausesOn(pauseRows, dayOf(round)).household,
+      pausedUserIds: paused ? [] : members.filter((m) => m.paused).map((m) => m.userId),
+      memberIds: members.map((m) => m.userId),
+      blocks: blockRows
+        .filter((block) => block.roundId === round.id)
+        .map((block) => {
+          const tasks = items
+            .filter((i) => i.roundBlockId === block.id && i.parentItemId === null)
+            .map((task) => {
+              const subtasks = items
+                .filter((s) => s.parentItemId === task.id)
+                .map((s) => ({ name: s.name, description: s.description, done: s.completedAt !== null }));
+              return {
+                name: task.name,
+                description: task.description,
+                done: subtasks.length > 0 ? subtasks.every((s) => s.done) : task.completedAt !== null,
+                subtasks,
+              };
+            });
+          return { id: block.id, name: block.name, userId: block.holderId, tasks, ...countLeaves(tasks) };
+        }),
+    };
+  });
+}
+
+function upcomingPlanRound(round: UpcomingRound): PlanRoundView {
+  const { plan } = round;
   return {
-    startsAt: start,
-    endsAt: roundEnd(start, scheduleOf(settingsOf(household))),
+    key: round.day,
+    number: plan.activeSeq,
+    startsAt: round.startsAt,
+    endsAt: round.endsAt,
+    phase: "upcoming",
+    day: round.day,
     paused: plan.paused,
-    pausedUserIds: plan.members.filter((m) => m.paused).map((m) => m.userId),
-    blocks: plan.due.map((block) => ({
-      blockId: block.id,
-      name: block.name,
-      userId: plan.distribution?.assignments.get(block.id) ?? null,
-      tasks: block.tasks.map((t) => ({ name: t.name, subtasks: t.subtasks.map((s) => s.name) })),
-    })),
+    householdPause: round.householdPause,
+    pausedUserIds: round.pausedUserIds,
+    memberIds: plan.members.map((m) => m.userId),
+    blocks: plan.due.map((block) => {
+      const tasks = block.tasks.map((task) => ({
+        name: task.name,
+        description: task.description,
+        done: false,
+        subtasks: task.subtasks.map((s) => ({ name: s.name, description: s.description, done: false })),
+      }));
+      return {
+        id: block.id,
+        name: block.name,
+        userId: plan.distribution?.assignments.get(block.id) ?? null,
+        tasks,
+        ...countLeaves(tasks),
+      };
+    }),
   };
 }
 
-/** Start dates of the next `count` rounds (for the pause picker). */
-export async function upcomingRoundStarts(db: Executor, householdId: string, count = 12): Promise<Date[]> {
+/**
+ * The plan: the running round as it stands and the next `count` rounds as
+ * expected. Null while the plan has not been started.
+ */
+export async function loadPlan(
+  db: Executor,
+  householdId: string,
+  count: number,
+  now = new Date(),
+): Promise<PlanRoundView[] | null> {
   const household = await getHousehold(db, householdId);
-  const start = nextRoundStart(household, await latestRound(db, householdId));
-  if (!start) return [];
-  return projectRoundStarts(start, scheduleOf(settingsOf(household)), count);
+  if (!household.planStartedAt) return null;
+  const latest = await latestRound(db, householdId);
+  const running = latest && latest.startsAt <= now && now < latest.endsAt ? [latest] : [];
+  const [current, upcoming] = await Promise.all([
+    storedPlanRounds(db, running, "running"),
+    projectUpcomingRounds(db, household, count),
+  ]);
+  return [...current, ...upcoming.map(upcomingPlanRound)];
+}
+
+/**
+ * Upcoming rounds `from` to `from + count` (0 = the next one), for loading
+ * the plan further into the future. The projection always starts from now,
+ * so pausing a round changes all rounds after it.
+ */
+export async function loadUpcomingPlanRounds(
+  db: Executor,
+  householdId: string,
+  from: number,
+  count: number,
+): Promise<PlanRoundsPage> {
+  const household = await getHousehold(db, householdId);
+  const until = Math.min(MAX_UPCOMING_ROUNDS, from + count);
+  if (!household.planStartedAt || from >= until) return { rounds: [], more: false };
+  const upcoming = await projectUpcomingRounds(db, household, until);
+  return { rounds: upcoming.slice(from).map(upcomingPlanRound), more: until < MAX_UPCOMING_ROUNDS };
+}
+
+/** Whether any round has ended by `now`, i.e. the plan has a past to show. */
+export async function hasPastPlanRounds(db: Executor, householdId: string, now = new Date()): Promise<boolean> {
+  const rows = await db
+    .select({ id: rounds.id })
+    .from(rounds)
+    .where(and(eq(rounds.householdId, householdId), lte(rounds.endsAt, now)))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/**
+ * Up to `count` rounds that ended by `now` and started before `before`,
+ * newest first, for loading the plan into the past.
+ */
+export async function loadPastPlanRounds(
+  db: Executor,
+  householdId: string,
+  before: Date,
+  count: number,
+  now = new Date(),
+): Promise<PlanRoundsPage> {
+  const rows = await db
+    .select()
+    .from(rounds)
+    .where(and(eq(rounds.householdId, householdId), lt(rounds.startsAt, before), lte(rounds.endsAt, now)))
+    .orderBy(desc(rounds.startsAt))
+    .limit(count + 1);
+  return { rounds: await storedPlanRounds(db, rows.slice(0, count), "past"), more: rows.length > count };
 }

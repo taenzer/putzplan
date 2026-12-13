@@ -1,16 +1,17 @@
-import { and, asc, eq, gte } from "drizzle-orm";
+import { and, eq, gte, isNull, lte } from "drizzle-orm";
 import { DateTime } from "luxon";
-import { localDate } from "@/domain/schedule";
-import type { Db, Executor } from "../db";
-import { pauses } from "../db/schema";
+import { localDate, projectRoundStarts } from "@/domain/schedule";
+import type { Db } from "../db";
+import { households, pauses } from "../db/schema";
 import { AppError } from "../errors";
 import { requireAdmin, requireMember } from "./access";
 import { getHousehold } from "./households";
-import { latestRound, nextRoundStart } from "./rounds";
+import { latestRound, MAX_UPCOMING_ROUNDS, nextRoundStart, scheduleOf, settingsOf } from "./rounds";
 
 /**
  * Pauses (SPEC §6.3): whole future rounds for one member or the whole
- * household. Stored as the start dates of the first and last paused round.
+ * household, set round by round on the plan page. Stored as date ranges of
+ * round start dates (SPEC §19.8); a range may cover several rounds.
  */
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -20,81 +21,104 @@ function requireDate(value: string): string {
   return value;
 }
 
-/** First date a new pause may start on: the start of the next round. */
-export async function earliestPauseDate(db: Executor, householdId: string, now = new Date()): Promise<string> {
-  const household = await getHousehold(db, householdId);
-  const next = nextRoundStart(household, await latestRound(db, householdId));
-  return localDate(next ?? now, household.timezone);
+function shiftDay(day: string, days: number): string {
+  return DateTime.fromISO(day).plus({ days }).toISODate()!;
 }
 
-export async function addPause(
+/** Members pause themselves; the admin pauses anyone and the whole household (SPEC §3). */
+async function requirePauseRights(db: Db, householdId: string, actorId: string, targetUserId: string | null) {
+  if (targetUserId === actorId) {
+    await requireMember(db, householdId, actorId);
+    return;
+  }
+  await requireAdmin(db, householdId, actorId);
+  if (targetUserId) {
+    await requireMember(db, householdId, targetUserId).catch(() => {
+      throw new AppError("invalid_target");
+    });
+  }
+}
+
+/** Start dates (YYYY-MM-DD) of the rounds that can still be paused: the upcoming ones, not the running one. */
+async function pausableDays(db: Db, householdId: string): Promise<string[]> {
+  const household = await getHousehold(db, householdId);
+  const next = nextRoundStart(household, await latestRound(db, householdId));
+  if (!next) return [];
+  return projectRoundStarts(next, scheduleOf(settingsOf(household)), MAX_UPCOMING_ROUNDS).map((start) =>
+    localDate(start, household.timezone),
+  );
+}
+
+/**
+ * Pauses or un-pauses one upcoming round (the one starting on `day`) for a
+ * member or, with `targetUserId` null, for the whole household. Un-pausing a
+ * round inside a longer pause splits it around that round.
+ */
+export async function setRoundPause(
   db: Db,
   input: {
     actorId: string;
     householdId: string;
     /** null = whole household */
     targetUserId: string | null;
-    fromDate: string;
-    toDate: string;
-    now?: Date;
+    day: string;
+    paused: boolean;
   },
-): Promise<string> {
-  const fromDate = requireDate(input.fromDate);
-  const toDate = requireDate(input.toDate);
-  if (fromDate > toDate) throw new AppError("invalid_input");
+): Promise<void> {
+  const day = requireDate(input.day);
+  await requirePauseRights(db, input.householdId, input.actorId, input.targetUserId);
+  const days = await pausableDays(db, input.householdId);
+  if (days.length > 0 && day < days[0]) throw new AppError("pause_in_past");
+  if (!days.includes(day)) throw new AppError("invalid_input");
 
-  if (input.targetUserId === input.actorId) {
-    await requireMember(db, input.householdId, input.actorId);
-  } else {
-    await requireAdmin(db, input.householdId, input.actorId);
-    if (input.targetUserId) {
-      await requireMember(db, input.householdId, input.targetUserId).catch(() => {
-        throw new AppError("invalid_target");
+  await db.transaction(async (tx) => {
+    // Serialise changes per household, so quick double taps cannot duplicate pauses.
+    await tx.select({ id: households.id }).from(households).where(eq(households.id, input.householdId)).for("update");
+    const covering = await tx
+      .select()
+      .from(pauses)
+      .where(
+        and(
+          eq(pauses.householdId, input.householdId),
+          input.targetUserId === null ? isNull(pauses.userId) : eq(pauses.userId, input.targetUserId),
+          lte(pauses.fromDate, day),
+          gte(pauses.toDate, day),
+        ),
+      );
+
+    if (input.paused) {
+      if (covering.length > 0) return;
+      await tx.insert(pauses).values({
+        householdId: input.householdId,
+        userId: input.targetUserId,
+        fromDate: day,
+        toDate: day,
+        createdBy: input.actorId,
       });
+      return;
     }
-  }
-  if (fromDate < (await earliestPauseDate(db, input.householdId, input.now))) throw new AppError("pause_in_past");
 
-  const [pause] = await db
-    .insert(pauses)
-    .values({
-      householdId: input.householdId,
-      userId: input.targetUserId,
-      fromDate,
-      toDate,
-      createdBy: input.actorId,
-    })
-    .returning();
-  return pause.id;
-}
-
-/**
- * Removes the future part of a pause. Rounds that already started keep their
- * pause, so a pause that has begun is shortened instead of deleted.
- */
-export async function removePause(db: Db, input: { actorId: string; pauseId: string; now?: Date }) {
-  const [pause] = await db.select().from(pauses).where(eq(pauses.id, input.pauseId));
-  if (!pause) throw new AppError("not_found");
-  if (pause.userId === input.actorId) await requireMember(db, pause.householdId, input.actorId);
-  else await requireAdmin(db, pause.householdId, input.actorId);
-
-  const earliest = await earliestPauseDate(db, pause.householdId, input.now);
-  if (pause.fromDate >= earliest) {
-    await db.delete(pauses).where(eq(pauses.id, pause.id));
-  } else if (pause.toDate >= earliest) {
-    const dayBefore = DateTime.fromISO(earliest).minus({ days: 1 }).toISODate()!;
-    await db.update(pauses).set({ toDate: dayBefore }).where(eq(pauses.id, pause.id));
-  } else {
-    throw new AppError("pause_in_past");
-  }
-}
-
-/** Pauses that are not over yet. */
-export async function listUpcomingPauses(db: Executor, householdId: string, now = new Date()) {
-  const household = await getHousehold(db, householdId);
-  return db
-    .select()
-    .from(pauses)
-    .where(and(eq(pauses.householdId, householdId), gte(pauses.toDate, localDate(now, household.timezone))))
-    .orderBy(asc(pauses.fromDate));
+    const dayBefore = shiftDay(day, -1);
+    const dayAfter = shiftDay(day, 1);
+    for (const pause of covering) {
+      const keepBefore = pause.fromDate <= dayBefore;
+      const keepAfter = dayAfter <= pause.toDate;
+      if (keepBefore) {
+        await tx.update(pauses).set({ toDate: dayBefore }).where(eq(pauses.id, pause.id));
+        if (keepAfter) {
+          await tx.insert(pauses).values({
+            householdId: pause.householdId,
+            userId: pause.userId,
+            fromDate: dayAfter,
+            toDate: pause.toDate,
+            createdBy: pause.createdBy,
+          });
+        }
+      } else if (keepAfter) {
+        await tx.update(pauses).set({ fromDate: dayAfter }).where(eq(pauses.id, pause.id));
+      } else {
+        await tx.delete(pauses).where(eq(pauses.id, pause.id));
+      }
+    }
+  });
 }

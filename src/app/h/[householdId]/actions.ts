@@ -18,6 +18,7 @@ import {
 } from "@/server/services/config";
 import { handOver, rejectHandover } from "@/server/services/handovers";
 import {
+  getHousehold,
   leaveHousehold,
   regenerateInvite,
   removeMember,
@@ -27,7 +28,10 @@ import {
 } from "@/server/services/households";
 import { checkItem, complainItem, dismissHint, uncheckItem } from "@/server/services/items";
 import { markAllRead, markRead } from "@/server/services/notifications";
-import { addPause, removePause } from "@/server/services/pauses";
+import { loadPastPlanRounds, loadUpcomingPlanRounds } from "@/server/queries/household-view";
+import { setRoundPause } from "@/server/services/pauses";
+import { MAX_UPCOMING_ROUNDS } from "@/server/services/rounds";
+import { PLAN_PAGE, toPlanRound, type PlanRoundsChunk } from "./plan/model";
 import { requireHouseholdMember } from "@/server/session";
 
 /**
@@ -175,21 +179,60 @@ export async function dismissNotificationsAction(householdId: string, ids: strin
 
 // --- Pauses -----------------------------------------------------------------
 
-export async function addPauseAction(_: ActionState, form: FormData): Promise<ActionState> {
-  return mutate(form, ({ db, userId, householdId }) => {
-    const target = str(form, "target");
-    return addPause(db, {
+/**
+ * Pauses or un-pauses one upcoming round, called from the plan page.
+ * `target` is a member's user id or "household".
+ */
+export async function setRoundPauseAction(
+  householdId: string,
+  input: { target: string; day: string; paused: boolean },
+): Promise<ActionState> {
+  const f = fields(input);
+  const target = text(f.target);
+  return mutateFor(householdId, ({ db, userId, householdId }) =>
+    setRoundPause(db, {
       actorId: userId,
       householdId,
-      targetUserId: target === "household" ? null : target || userId,
-      fromDate: str(form, "fromDate"),
-      toDate: str(form, "toDate") || str(form, "fromDate"),
-    });
-  });
+      targetUserId: target === "household" ? null : target,
+      day: text(f.day),
+      paused: f.paused === true,
+    }),
+  );
 }
 
-export async function removePauseAction(form: FormData) {
-  await fireAndForget(form, ({ db, userId }) => removePause(db, { actorId: userId, pauseId: str(form, "pauseId") }));
+/**
+ * Loads `PLAN_PAGE` rounds that started before `before` (ISO timestamp; none
+ * = now), newest first, while the plan is scrolled into the past.
+ */
+export async function loadPastPlanRoundsAction(householdId: string, before: string | null): Promise<PlanRoundsChunk> {
+  const { db, householdId: id } = await contextFor(householdId);
+  const now = new Date();
+  const parsed = new Date(text(before));
+  const cursor = Number.isNaN(parsed.getTime()) ? now : parsed;
+  const [household, page] = await Promise.all([
+    getHousehold(db, id),
+    loadPastPlanRounds(db, id, cursor, PLAN_PAGE, now),
+  ]);
+  return { rounds: page.rounds.map((r) => toPlanRound(r, household.timezone, now)), more: page.more };
+}
+
+/**
+ * Loads upcoming rounds `from` to `from + count` (0 = the next one) while the
+ * plan is scrolled into the future, or to refresh them after a pause.
+ */
+export async function loadUpcomingPlanRoundsAction(
+  householdId: string,
+  from: number,
+  count: number = PLAN_PAGE,
+): Promise<PlanRoundsChunk> {
+  const { db, householdId: id } = await contextFor(householdId);
+  const clamp = (value: unknown, min: number) =>
+    Math.min(MAX_UPCOMING_ROUNDS, Math.max(min, Number.isInteger(value) ? (value as number) : min));
+  const [household, page] = await Promise.all([
+    getHousehold(db, id),
+    loadUpcomingPlanRounds(db, id, clamp(from, 0), clamp(count, 1)),
+  ]);
+  return { rounds: page.rounds.map((r) => toPlanRound(r, household.timezone)), more: page.more };
 }
 
 // --- Members ----------------------------------------------------------------

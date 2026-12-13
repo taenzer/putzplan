@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { de } from "@/i18n/de";
-import { EyeIcon, GearIcon, HomeIcon, PauseIcon } from "./icons";
+import { CalendarIcon, GearIcon, HomeIcon } from "./icons";
 import { cx } from "./ui";
 
 export function BottomNav({ householdId }: { householdId: string }) {
@@ -11,8 +11,7 @@ export function BottomNav({ householdId }: { householdId: string }) {
   const base = `/h/${householdId}`;
   const items = [
     { href: base, label: de.nav.home, icon: HomeIcon, exact: true },
-    { href: `${base}/preview`, label: de.nav.preview, icon: EyeIcon },
-    { href: `${base}/pauses`, label: de.nav.pauses, icon: PauseIcon },
+    { href: `${base}/plan`, label: de.nav.plan, icon: CalendarIcon },
     { href: `${base}/manage`, label: de.nav.manage, icon: GearIcon },
   ];
   return (
