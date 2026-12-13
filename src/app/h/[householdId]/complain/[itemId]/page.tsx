@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ActionForm, CountedTextarea, SubmitButton } from "@/components/forms";
-import { ButtonLink, Card, Field, Notice, PageTitle } from "@/components/ui";
+import { ButtonLink, Card, Field, Notice, PageIntro } from "@/components/ui";
 import { de } from "@/i18n/de";
 import { findItem } from "@/lib/find-item";
 import { makeNameOf } from "@/lib/view-helpers";
@@ -39,9 +39,9 @@ export default async function ComplainPage({
 
   return (
     <div>
-      <PageTitle sub={de.complaint.intro(found.item.name, nameOf(found.item.completedBy))}>
-        {de.complaint.title}
-      </PageTitle>
+      <PageIntro title={de.complaint.title}>
+        {de.complaint.intro(found.item.name, nameOf(found.item.completedBy))}
+      </PageIntro>
       <Card>
         <ActionForm action={complainAction}>
           <input type="hidden" name="householdId" value={householdId} />

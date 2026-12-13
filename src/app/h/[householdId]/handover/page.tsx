@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ActionForm, CountedTextarea, SubmitButton } from "@/components/forms";
-import { ButtonLink, Card, Field, inputClass, Notice, PageTitle } from "@/components/ui";
+import { ButtonLink, Card, Field, inputClass, Notice, PageIntro } from "@/components/ui";
 import { de } from "@/i18n/de";
 import { findItem } from "@/lib/find-item";
 import { makeNameOf } from "@/lib/view-helpers";
@@ -48,7 +48,7 @@ export default async function HandoverPage({
 
   return (
     <div>
-      <PageTitle sub={what}>{de.handover.title}</PageTitle>
+      <PageIntro title={de.handover.title}>{what}</PageIntro>
       <Card>
         {targets.length === 0 ? (
           <Notice>{de.handover.noTargets}</Notice>

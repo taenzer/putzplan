@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
 import { ActionForm, CountedTextarea, SubmitButton } from "@/components/forms";
-import { ButtonLink, Card, Field, Notice, PageTitle } from "@/components/ui";
+import { ButtonLink, Card, Field, Notice, PageIntro } from "@/components/ui";
 import { de } from "@/i18n/de";
 import { makeNameOf } from "@/lib/view-helpers";
 import { getDb } from "@/server/db";
@@ -48,7 +48,7 @@ export default async function RejectPage({ params }: { params: Promise<{ househo
 
   return (
     <div>
-      <PageTitle sub={what}>{de.handover.rejectTitle}</PageTitle>
+      <PageIntro title={de.handover.rejectTitle}>{what}</PageIntro>
       <Card className="space-y-3">
         <Notice>{de.handover.rejectInfo(nameOf(row.handover.fromUserId), row.handover.reason)}</Notice>
         <ActionForm action={rejectHandoverAction}>
