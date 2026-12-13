@@ -27,6 +27,7 @@ import {
 import { keyShortcuts, useListGestures, type GestureItem, type ListGestures } from "@/components/list-gestures";
 import { ConfirmDialog, Sheet } from "@/components/sheet";
 import { Badge, buttonClass, cx, inputClass } from "@/components/ui";
+import { TASK_DESCRIPTION_MAX } from "@/domain/config";
 import { de } from "@/i18n/de";
 import type { ActionState } from "@/lib/action";
 import {
@@ -67,9 +68,17 @@ type Op =
   | { type: "moveBlock"; from: number; to: number }
   | { type: "moveTask"; blockId: string; parentId: string | null; from: number; to: number }
   | { type: "renameBlock"; blockId: string; name: string }
-  | { type: "updateTask"; taskId: string; name: string; intervalRounds: number }
+  | { type: "updateTask"; taskId: string; name: string; description: string; intervalRounds: number }
   | { type: "addBlock"; id: string; name: string }
-  | { type: "addTask"; id: string; blockId: string; parentId: string | null; name: string; intervalRounds: number }
+  | {
+      type: "addTask";
+      id: string;
+      blockId: string;
+      parentId: string | null;
+      name: string;
+      description: string;
+      intervalRounds: number;
+    }
   | { type: "removeBlock"; blockId: string }
   | { type: "removeTask"; taskId: string };
 
@@ -110,12 +119,26 @@ function applyOp(blocks: EditorBlock[], op: Op, mark: boolean): EditorBlock[] {
     case "addTask":
       return mapTaskLists(blocks, (tasks, blockId, parentId) =>
         blockId === op.blockId && parentId === op.parentId
-          ? [...tasks, { id: op.id, name: op.name, intervalRounds: op.intervalRounds, pending: mark, subtasks: [] }]
+          ? [
+              ...tasks,
+              {
+                id: op.id,
+                name: op.name,
+                description: op.description,
+                intervalRounds: op.intervalRounds,
+                pending: mark,
+                subtasks: [],
+              },
+            ]
           : tasks,
       );
     case "updateTask":
       return mapTaskLists(blocks, (tasks) =>
-        tasks.map((t) => (t.id === op.taskId ? touch({ ...t, name: op.name, intervalRounds: op.intervalRounds }) : t)),
+        tasks.map((t) =>
+          t.id === op.taskId
+            ? touch({ ...t, name: op.name, description: op.description, intervalRounds: op.intervalRounds })
+            : t,
+        ),
       );
     case "removeTask":
       return mapTaskLists(blocks, (tasks) => tasks.filter((t) => t.id !== op.taskId));
@@ -147,8 +170,8 @@ type Api = {
   moveTask: (blockId: string, parentId: string | null, siblings: EditorTask[]) => (from: number, to: number) => void;
   requestDelete: (target: DeleteTarget) => void;
   renameBlock: (block: EditorBlock, name: string) => void;
-  updateTask: (task: EditorTask, changes: { name?: string; intervalRounds?: number }) => void;
-  addTask: (blockId: string, parentId: string | null, name: string, intervalRounds: number) => void;
+  updateTask: (task: EditorTask, changes: { name?: string; description?: string; intervalRounds?: number }) => void;
+  addTask: (blockId: string, parentId: string | null, name: string, intervalRounds: number, description?: string) => void;
   addBlock: (name: string) => void;
   openTask: (taskId: string) => void;
   newTask: (blockId: string | null) => void;
@@ -215,16 +238,17 @@ export function BlockManager({
       run({ type: "renameBlock", blockId: block.id, name }, () => renameBlockAction(householdId, block.id, name)),
     updateTask: (task, changes) => {
       const name = changes.name ?? task.name;
+      const description = changes.description ?? task.description;
       const intervalRounds = changes.intervalRounds ?? task.intervalRounds;
-      if (name === task.name && intervalRounds === task.intervalRounds) return;
-      run({ type: "updateTask", taskId: task.id, name, intervalRounds }, () =>
-        updateTaskAction(householdId, task.id, { name, intervalRounds }),
+      if (name === task.name && description === task.description && intervalRounds === task.intervalRounds) return;
+      run({ type: "updateTask", taskId: task.id, name, description, intervalRounds }, () =>
+        updateTaskAction(householdId, task.id, { name, description, intervalRounds }),
       );
     },
-    addTask: (blockId, parentId, name, intervalRounds) =>
+    addTask: (blockId, parentId, name, intervalRounds, description = "") =>
       run(
-        { type: "addTask", id: tempId(), blockId, parentId, name, intervalRounds },
-        () => createTaskAction(householdId, { blockId, parentTaskId: parentId, name, intervalRounds }),
+        { type: "addTask", id: tempId(), blockId, parentId, name, description, intervalRounds },
+        () => createTaskAction(householdId, { blockId, parentTaskId: parentId, name, description, intervalRounds }),
         parentId ? undefined : de.config.taskAdded(name),
       ),
     addBlock: (name) =>
@@ -530,6 +554,7 @@ function TaskRow({ task, item, api }: { task: EditorTask; item: GestureItem; api
       >
         <span className="min-w-0 flex-1">
           <span className="block">{task.name}</span>
+          {task.description && <span className="mt-0.5 block truncate text-xs text-muted">{task.description}</span>}
           {task.subtasks.length > 0 && (
             <span className="mt-0.5 flex items-center gap-1 text-xs text-muted">
               <ListIcon width={13} height={13} strokeWidth={2.2} />
@@ -779,6 +804,85 @@ function RepeatSetting({ value, onChange }: { value: number; onChange: (n: numbe
   );
 }
 
+/** Multi-line description input with a character counter while focused. */
+function DescriptionInput({
+  value,
+  onChange,
+  onBlur,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onBlur?: () => void;
+}) {
+  const [focused, setFocused] = useState(false);
+  const counterId = useId();
+  return (
+    <div className="mt-2">
+      <textarea
+        value={value}
+        rows={3}
+        maxLength={TASK_DESCRIPTION_MAX}
+        placeholder={de.config.descriptionPlaceholder}
+        aria-label={de.config.description}
+        aria-describedby={counterId}
+        onChange={(event) => onChange(event.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => {
+          setFocused(false);
+          onBlur?.();
+        }}
+        className={cx(inputClass, "block resize-none text-[15px] leading-snug")}
+      />
+      <p
+        id={counterId}
+        aria-live="polite"
+        className={cx("mx-0.5 mt-1 text-right text-xs text-muted", !focused && "sr-only")}
+      >
+        {de.config.descriptionCount(value.length, TASK_DESCRIPTION_MAX)}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Description of an existing task. Saved when the field loses focus, and
+ * also when the sheet closes while it is still focused (Escape, backdrop),
+ * because the field then unmounts without a blur event.
+ */
+function DescriptionField({ value, onSave }: { value: string; onSave: (description: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const state = useRef({ unsaved: null as string | null, save: onSave });
+
+  useEffect(() => {
+    state.current.save = onSave;
+  });
+  useEffect(() => {
+    const current = state.current;
+    return () => {
+      if (current.unsaved !== null) current.save(current.unsaved.trim());
+    };
+  }, []);
+
+  function commit() {
+    const text = state.current.unsaved;
+    if (text === null) return;
+    state.current.unsaved = null;
+    setDraft(text.trim());
+    onSave(text.trim());
+  }
+
+  return (
+    <DescriptionInput
+      value={draft}
+      onChange={(text) => {
+        setDraft(text);
+        state.current.unsaved = text;
+      }}
+      onBlur={commit}
+    />
+  );
+}
+
 function ItemSheet({ located, api }: { located: Located; api: Api }) {
   const { block, task, parent } = located;
   const container = !parent && task.subtasks.length > 0;
@@ -812,6 +916,8 @@ function ItemSheet({ located, api }: { located: Located; api: Api }) {
           inputClassName="text-2xl font-bold"
         />
       </div>
+
+      <DescriptionField value={task.description} onSave={(description) => api.updateTask(task, { description })} />
 
       <div className="mt-4 rounded-xl border border-border">
         {container ? (
@@ -973,12 +1079,13 @@ function CreateSheet({
   const [name, setName] = useState("");
   const [blockId, setBlockId] = useState(initialBlockId ?? blocks[0]?.id ?? null);
   const [intervalRounds, setIntervalRounds] = useState(1);
+  const [description, setDescription] = useState("");
   const valid = name.trim() !== "" && (!isTask || !!blockId);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!valid) return;
-    if (isTask && blockId) api.addTask(blockId, null, name.trim(), intervalRounds);
+    if (isTask && blockId) api.addTask(blockId, null, name.trim(), intervalRounds, description.trim());
     else api.addBlock(name.trim());
     api.closeSheet();
   }
@@ -1001,6 +1108,7 @@ function CreateSheet({
 
       {isTask && (
         <>
+          <DescriptionInput value={description} onChange={setDescription} />
           <SectionLabel>{de.config.blockLabel}</SectionLabel>
           <div className="flex flex-wrap gap-1.5">
             {blocks.map((b) => (

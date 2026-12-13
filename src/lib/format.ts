@@ -6,6 +6,11 @@ export function formatDay(date: Date, timezone: string): string {
   return DateTime.fromJSDate(date, { zone: timezone }).setLocale("de").toFormat("ccc, d. LLL");
 }
 
+/** Short date like "14.12." */
+export function formatShortDay(date: Date, timezone: string): string {
+  return DateTime.fromJSDate(date, { zone: timezone }).toFormat("d.M.");
+}
+
 export function formatDayLong(date: Date, timezone: string): string {
   return DateTime.fromJSDate(date, { zone: timezone }).setLocale("de").toFormat("cccc, d. LLLL yyyy");
 }

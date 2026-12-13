@@ -5,6 +5,8 @@ import type { loadConfigForEditor } from "@/server/services/config";
 export type EditorTask = {
   id: string;
   name: string;
+  /** Empty if the task has no description. */
+  description: string;
   intervalRounds: number;
   /** Changed after the latest round snapshot, i.e. takes effect next round. */
   pending: boolean;
@@ -26,6 +28,7 @@ export function toEditorBlocks(config: Config, snapshotAt: Date | null): EditorB
   const task = (t: Config[number]["tasks"][number]["subtasks"][number]): EditorTask => ({
     id: t.id,
     name: t.name,
+    description: t.description ?? "",
     intervalRounds: t.intervalRounds,
     pending: pending(t.updatedAt),
     subtasks: [],

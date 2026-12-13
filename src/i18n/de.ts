@@ -38,7 +38,7 @@ export const de = {
     preview: "Vorschau",
     pauses: "Pausen",
     manage: "Verwalten",
-    inbox: "Neu für dich",
+    inbox: "Benachrichtigungen",
     account: "Konto",
     switchHousehold: "Haushalt wechseln",
   },
@@ -74,7 +74,11 @@ export const de = {
     title: "Willkommen!",
     intro: "Lege einen Haushalt an – du wirst dort Admin und kannst deine Mitbewohner:innen einladen.",
     inviteHint: "Du wurdest eingeladen? Öffne einfach den Einladungslink, den du bekommen hast.",
+    yourName: "Dein Name",
+    yourNamePlaceholder: "So sehen dich die anderen",
+    yourNameRequired: "Bitte gib deinen Namen ein.",
     nameLabel: "Name des Haushalts",
+    nameRequired: "Bitte gib einen Namen für den Haushalt ein.",
     namePlaceholder: "z. B. WG Kastanienallee",
     create: "Haushalt anlegen",
   },
@@ -105,6 +109,29 @@ export const de = {
     taskFrom: (name: string) => `aus dem Block von ${name}`,
     blockHeldBy: (name: string) => `bei ${name}`,
     goToSetup: "Zur Einrichtung",
+    roundTitle: (n: number, from: string, to: string) => `Runde ${n} (${from}–${to})`,
+    /** Remaining time of the round when at least one day is left. */
+    daysLeft: (days: number) => `${days} ${plural(days, "Tag", "Tage")}`,
+    timeLeftLabel: (time: string) => `Restzeit der Runde: ${time}`,
+    doneCount: (done: number, total: number) => `${done}/${total} erledigt`,
+    progressLabel: (done: number, total: number, complained: number) =>
+      `${done} von ${total} ${plural(total, "Aufgabe", "Aufgaben")} erledigt${complained ? `, ${complained} beanstandet` : ""}`,
+    blockLabel: (name: string, done: number, total: number, complained: number) =>
+      `${name}, ${done} von ${total} erledigt${complained ? `, ${complained} beanstandet` : ""}`,
+    othersRow: (who: string, block: string) => `${who} · ${block}`,
+    cheer: "Super!",
+    handedOverBy: (name: string) => `von ${name} übergeben`,
+    finaleTitle: "Alles erledigt!",
+    finaleText: (n: number) => `Runde ${n} ist für dich geschafft. Bis zum Rundenende hast du frei.`,
+    finaleClose: "Weiter",
+  },
+
+  notifications: {
+    title: "Benachrichtigungen",
+    count: (n: number) => `${n} ${plural(n, "neue Benachrichtigung", "neue Benachrichtigungen")}`,
+    clearAll: "Alle entfernen",
+    remove: "Löschen",
+    swipeHint: "Zum Entfernen zur Seite wischen",
   },
 
   item: {
@@ -117,6 +144,12 @@ export const de = {
     handOver: "Übergeben",
     complain: "Beanstanden",
     reject: "Zurückweisen",
+    doneByYou: "von dir erledigt",
+    complained: "beanstandet",
+    description: "Beschreibung",
+    checkLabel: (name: string) => `${name}: abhaken`,
+    undoLabel: (name: string) => `${name}: zurücknehmen`,
+    complainLabel: (name: string, by: string) => `${name}, erledigt von ${by}: beanstanden`,
     hint: (streak: number, name: string, roundsAgo: number | null) =>
       `Du hast das die letzten ${streak} Male gemacht, ${name} ${
         roundsAgo === null ? "noch nie" : `zuletzt vor ${roundsAgo} ${plural(roundsAgo, "Runde", "Runden")}`
@@ -131,7 +164,9 @@ export const de = {
 
   block: {
     comments: "Kommentare",
+    commentsOf: (block: string, n: number) => `Kommentare zu ${block}${n ? ` (${n})` : ""}`,
     noComments: "Noch keine Kommentare.",
+    noCommentsYet: "Noch keine Kommentare zu diesem Block.",
     commentPlaceholder: "Kurzer Kommentar …",
     commentSend: "Senden",
     edited: "bearbeitet",
@@ -151,6 +186,8 @@ export const de = {
     reasonPlaceholder: "z. B. Bin am Wochenende nicht da",
     submit: "Übergeben",
     noTargets: "Gerade gibt es niemanden, an den du übergeben kannst.",
+    done: (name: string) => `An ${name} übergeben.`,
+    rejectDone: "Übergabe zurückgewiesen.",
     rejectTitle: "Übergabe zurückweisen",
     rejectReasonLabel: "Begründung (optional)",
     rejectSubmit: "Zurückweisen",
@@ -184,7 +221,7 @@ export const de = {
   },
 
   inbox: {
-    title: "Neu für dich",
+    title: "Benachrichtigungen",
     empty: "Nichts Neues.",
     roundStarted: "Eine neue Runde hat begonnen.",
     handoverReceived: (from: string, what: string) => `${from} hat dir ${what} übergeben.`,
@@ -252,8 +289,17 @@ export const de = {
     pendingInfoNotStarted: "Änderungen gelten ab der ersten Runde.",
     startPlanTitle: "Der Plan ist noch nicht gestartet",
     startPlanSteps: "Richte die Blöcke ein, lade alle ein und starte dann den Plan.",
-    startPlanInfo: (date: string) => `Die erste Runde beginnt am ${date}.`,
     startPlan: "Plan starten",
+    startSheetTitle: "Plan starten",
+    startWhen: "Erste Runde beginnt",
+    startNext: "Nächster Starttag",
+    startRunningSince: (days: number) =>
+      days === 0 ? "Läuft seit heute" : days === 1 ? "Läuft seit gestern" : `Läuft seit ${days} Tagen`,
+    startBlocks: "Blöcke der ersten Runde",
+    startAuto: "Automatisch",
+    startManual: "Selbst verteilen",
+    startNoBlocks: "Noch keine Blöcke mit Aufgaben. Leg zuerst Blöcke und Aufgaben an.",
+    startBlockFor: (block: string) => `Wer übernimmt „${block}“?`,
     inviteMembers: "Mitglieder einladen",
     planStarted: (date: string) => `Plan gestartet am ${date}.`,
   },
@@ -278,6 +324,9 @@ export const de = {
     taskName: "Name der Aufgabe",
     subtaskName: "Name der Unteraufgabe",
     taskPlaceholder: "z. B. Spiegel putzen",
+    description: "Beschreibung",
+    descriptionPlaceholder: "Beschreibung (optional), z. B. womit oder worauf achten",
+    descriptionCount: (length: number, max: number) => `${length}/${max}`,
     renameBlock: "Block umbenennen",
     renameTask: "Aufgabe umbenennen",
     renameSubtask: "Unteraufgabe umbenennen",

@@ -1,23 +1,23 @@
 import type { Metadata } from "next";
-import { firstRoundStart } from "@/domain/schedule";
-import { ActionForm, SubmitButton } from "@/components/forms";
+import { DateTime } from "luxon";
+import { firstRoundStartOptions } from "@/domain/schedule";
 import { Tabs } from "@/components/tabs";
 import { ButtonLink, Card, Notice, PageTitle } from "@/components/ui";
 import { de } from "@/i18n/de";
-import { formatDayLong } from "@/lib/format";
+import { formatDayLong, isoDay } from "@/lib/format";
 import { getDb } from "@/server/db";
 import { appOrigin } from "@/server/origin";
 import { loadPeople } from "@/server/queries/household-view";
 import { loadConfigForEditor } from "@/server/services/config";
 import { getHousehold, getOrCreateInvite } from "@/server/services/households";
-import { latestRound, nextRoundStart, scheduleOf, settingsOf } from "@/server/services/rounds";
+import { latestRound, nextRoundStart, scheduleOf, settingsOf, suggestFirstRound } from "@/server/services/rounds";
 import { requireHouseholdMember } from "@/server/session";
-import { startPlanAction } from "../actions";
 import { BlockManager } from "./block-editor";
 import { BlockOverview } from "./block-overview";
 import { toEditorBlocks } from "./editor-model";
 import { MembersPanel } from "./members-panel";
 import { SettingsForm, SettingsSummary } from "./settings-form";
+import { StartPlan, type StartOption } from "./start-plan";
 
 export const metadata: Metadata = { title: de.manage.title };
 
@@ -43,6 +43,7 @@ export default async function ManagePage({ params }: { params: Promise<{ househo
   const next = nextRoundStart(household, latest);
   const snapshotAt = latest?.createdAt ?? null;
   const inviteUrl = invite ? `${await appOrigin()}/invite/${invite.token}` : null;
+  const start = isAdmin && !household.planStartedAt ? await startPlanProps(household, people) : null;
 
   return (
     <div>
@@ -58,26 +59,18 @@ export default async function ManagePage({ params }: { params: Promise<{ househo
         </div>
       )}
 
-      {isAdmin && !household.planStartedAt && (
-        <Card highlight className="mb-4">
-          <ActionForm action={startPlanAction}>
-            <input type="hidden" name="householdId" value={householdId} />
-            <div>
-              <h2 className="font-semibold">{de.manage.startPlanTitle}</h2>
-              <p className="mt-1 text-sm text-muted">
-                {de.manage.startPlanSteps}{" "}
-                {de.manage.startPlanInfo(
-                  formatDayLong(firstRoundStart(new Date(), scheduleOf(settingsOf(household))), tz),
-                )}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <SubmitButton>{de.manage.startPlan}</SubmitButton>
-              <ButtonLink href={`/h/${householdId}/manage?tab=members`} variant="ghost" scroll={false}>
-                {de.manage.inviteMembers}
-              </ButtonLink>
-            </div>
-          </ActionForm>
+      {start && (
+        <Card highlight className="mb-4 space-y-3">
+          <div>
+            <h2 className="font-semibold">{de.manage.startPlanTitle}</h2>
+            <p className="mt-1 text-sm text-muted">{de.manage.startPlanSteps}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <StartPlan householdId={householdId} {...start} />
+            <ButtonLink href={`/h/${householdId}/manage?tab=members`} variant="ghost" scroll={false}>
+              {de.manage.inviteMembers}
+            </ButtonLink>
+          </div>
         </Card>
       )}
 
@@ -129,4 +122,30 @@ export default async function ManagePage({ params }: { params: Promise<{ househo
       />
     </div>
   );
+}
+
+/** Start options, blocks and the app's suggestion for the "start plan" sheet. */
+async function startPlanProps(
+  household: Awaited<ReturnType<typeof getHousehold>>,
+  people: Awaited<ReturnType<typeof loadPeople>>,
+) {
+  const tz = household.timezone;
+  const now = new Date();
+  const today = DateTime.fromJSDate(now, { zone: tz }).startOf("day");
+  const [next, ...running] = firstRoundStartOptions(now, scheduleOf(settingsOf(household))).reverse();
+  const option = (date: Date, isRunning: boolean): StartOption => ({
+    day: isoDay(date, tz),
+    label: formatDayLong(date, tz),
+    running: isRunning,
+    note: isRunning
+      ? de.manage.startRunningSince(Math.round(today.diff(DateTime.fromJSDate(date, { zone: tz }), "days").days))
+      : de.manage.startNext,
+  });
+  const suggestion = await suggestFirstRound(getDb(), household, now);
+  const nameOf = new Map(people.map((p) => [p.userId, p.name]));
+  return {
+    options: [option(next, false), ...running.map((date) => option(date, true))],
+    blocks: suggestion.blocks.map((b) => ({ id: b.id, name: b.name, suggestedUserId: b.userId })),
+    members: suggestion.members.map((userId) => ({ userId, name: nameOf.get(userId) ?? "" })),
+  };
 }

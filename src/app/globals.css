@@ -16,7 +16,13 @@
   --danger: #b42318;
   --danger-soft: #fde7e4;
   --danger-contrast: #ffffff;
-  --done: #15803d;
+  /* "Done" uses the accent: a separate green clashed with the teal. */
+  --done: #0f766e;
+  --accent-muted: #9fd3ca;
+  --accent-faint: #eef8f6;
+  --warn-strong: #8a4a06;
+  /* Complained items (yellow part of rings and the progress bar). */
+  --flag: #f5b82e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -36,7 +42,11 @@
     --danger: #f87171;
     --danger-soft: #3b1715;
     --danger-contrast: #2a0b08;
-    --done: #4ade80;
+    --done: #2dd4bf;
+    --accent-muted: #1f6b62;
+    --accent-faint: #132a26;
+    --warn-strong: #fcd34d;
+    --flag: #d9a21b;
   }
 }
 
@@ -57,6 +67,10 @@
   --color-danger-soft: var(--danger-soft);
   --color-danger-contrast: var(--danger-contrast);
   --color-done: var(--done);
+  --color-accent-muted: var(--accent-muted);
+  --color-accent-faint: var(--accent-faint);
+  --color-warn-strong: var(--warn-strong);
+  --color-flag: var(--flag);
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -102,6 +116,18 @@ dialog.sheet {
 dialog.sheet[open] {
   animation: sheet-up 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* Drag to close (components/sheet.tsx): follow the pointer, then slide. */
+dialog.sheet {
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+dialog.sheet::backdrop {
+  opacity: var(--sheet-backdrop, 1);
+  transition: opacity 220ms ease-out;
+}
+dialog.sheet[data-dragging],
+dialog.sheet[data-dragging]::backdrop {
+  transition: none;
+}
 dialog.alert {
   margin: auto;
   width: calc(100% - 3rem);
@@ -141,12 +167,239 @@ dialog::backdrop {
   }
 }
 
+/* Home screen (components/home): rewards and progress. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+.ring-fg {
+  transition:
+    stroke-dashoffset 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
+    stroke 0.3s;
+}
+.bar-fill {
+  transition:
+    width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+    left 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+    clip-path 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* Press and hold (components/home/long-press.ts): the row darkens while held. */
+.press-hold {
+  -webkit-touch-callout: none;
+  user-select: none;
+  transition: background-color 0s;
+}
+.press-hold[data-pressing] {
+  background-color: color-mix(in srgb, var(--text) 7%, transparent);
+  transition: background-color 0.35s ease-in 0.12s;
+}
+.check-pop {
+  animation: check-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.5);
+}
+.slide-in {
+  animation: slide-in 0.25s ease-out;
+}
+.confetti {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.confetti i {
+  position: absolute;
+  left: -3px;
+  top: -4px;
+  width: 6px;
+  height: 9px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: confetti-fly 0.85s cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+}
+.confetti.far i {
+  width: 7px;
+  height: 11px;
+  animation: confetti-fly-far 1.2s cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+}
+.cheer {
+  animation: cheer 1.8s ease-out forwards;
+}
+.urgent {
+  animation: urgent 1.6s ease-in-out infinite;
+}
+.finale {
+  animation: finale-in 0.35s ease-out;
+}
+.rain i {
+  position: absolute;
+  top: -24px;
+  border-radius: 2px;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+.rain .fall-a {
+  animation-name: fall-a;
+}
+.rain .fall-b {
+  animation-name: fall-b;
+}
+.finale-badge {
+  animation: finale-badge 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+}
+.draw-circle {
+  stroke-dasharray: 327;
+  stroke-dashoffset: 327;
+  animation: draw 0.7s 0.15s ease-out forwards;
+}
+.draw-check {
+  stroke-dasharray: 70;
+  stroke-dashoffset: 70;
+  animation: draw 0.45s 0.75s ease-out forwards;
+}
+.rise-1 {
+  animation: rise 0.5s 0.9s ease-out both;
+}
+.rise-2 {
+  animation: rise 0.5s 1.05s ease-out both;
+}
+.rise-3 {
+  animation: rise 0.5s 1.2s ease-out both;
+}
+
+@keyframes check-pop {
+  0% {
+    transform: scale(0.55);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes confetti-fly {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(0.5) rotate(0);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-44px) scale(1) rotate(220deg);
+  }
+}
+@keyframes confetti-fly-far {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(0.5) rotate(0);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-86px) scale(1.1) rotate(300deg);
+  }
+}
+@keyframes cheer {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.85);
+  }
+  15% {
+    opacity: 1;
+    transform: none;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes urgent {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(180 35 24 / 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgb(180 35 24 / 0);
+  }
+}
+@keyframes finale-in {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+@keyframes fall-a {
+  to {
+    transform: translate(40px, 110vh) rotate(720deg);
+  }
+}
+@keyframes fall-b {
+  to {
+    transform: translate(-40px, 110vh) rotate(-540deg);
+  }
+}
+@keyframes finale-badge {
+  from {
+    transform: scale(0.4);
+  }
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .confetti,
+  .rain {
+    display: none;
+  }
+  .check-pop,
+  .slide-in,
+  .cheer,
+  .urgent,
+  .finale,
+  .finale-badge,
+  .rise-1,
+  .rise-2,
+  .rise-3 {
+    animation: none;
+  }
+  .draw-circle,
+  .draw-check {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .ring-fg,
+  .bar-fill {
+    transition: none;
+  }
   dialog.sheet[open],
   dialog.alert[open],
   dialog::backdrop,
   .pop,
   .fade {
     animation: none;
+  }
+  dialog.sheet,
+  dialog.sheet::backdrop {
+    transition: none;
   }
 }

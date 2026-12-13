@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "luxon";
-import { firstRoundStart, localDate, projectRoundStarts, roundEnd, type ScheduleSettings } from "./schedule";
+import {
+  firstRoundStart,
+  firstRoundStartOptions,
+  localDate,
+  projectRoundStarts,
+  roundEnd,
+  type ScheduleSettings,
+} from "./schedule";
 
 const TZ = "Europe/Berlin";
 const weekly: ScheduleSettings = { timezone: TZ, roundLengthWeeks: 1, startWeekday: 1 };
@@ -26,6 +33,31 @@ describe("firstRoundStart", () => {
   it("returns tomorrow when the start weekday is tomorrow", () => {
     const thursday: ScheduleSettings = { ...weekly, startWeekday: 4 };
     expect(asBerlin(firstRoundStart(berlin("2026-12-02T23:59"), thursday))).toBe("2026-12-03 00:00 Thu");
+  });
+});
+
+describe("firstRoundStartOptions", () => {
+  it("offers the running round's start weekday and the next one", () => {
+    // Thursday → last Monday (round still running) and next Monday (default)
+    expect(firstRoundStartOptions(berlin("2026-12-10T15:00"), weekly).map(asBerlin)).toEqual([
+      "2026-12-07 00:00 Mon",
+      "2026-12-14 00:00 Mon",
+    ]);
+  });
+
+  it("offers today when today is the start weekday", () => {
+    expect(firstRoundStartOptions(berlin("2026-12-07T10:00"), weekly).map(asBerlin)).toEqual([
+      "2026-12-07 00:00 Mon",
+      "2026-12-14 00:00 Mon",
+    ]);
+  });
+
+  it("offers every start weekday whose longer round is still running", () => {
+    expect(firstRoundStartOptions(berlin("2026-12-10T15:00"), { ...weekly, roundLengthWeeks: 2 }).map(asBerlin)).toEqual([
+      "2026-11-30 00:00 Mon",
+      "2026-12-07 00:00 Mon",
+      "2026-12-14 00:00 Mon",
+    ]);
   });
 });
 

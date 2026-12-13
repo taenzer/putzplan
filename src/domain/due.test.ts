@@ -31,14 +31,15 @@ describe("computeDueBlocks", () => {
       id: "bath",
       name: "Bad",
       tasks: [
-        { id: "sink", name: "Waschbecken", intervalRounds: 1, subtasks: [] },
+        { id: "sink", name: "Waschbecken", description: null, intervalRounds: 1, subtasks: [] },
         {
           id: "shower",
           name: "Dusche",
+          description: "Mit Kalkreiniger",
           intervalRounds: 1,
           subtasks: [
-            { id: "tiles", name: "Fliesen", intervalRounds: 1 },
-            { id: "drain", name: "Abfluss", intervalRounds: 4 },
+            { id: "tiles", name: "Fliesen", description: null, intervalRounds: 1 },
+            { id: "drain", name: "Abfluss", description: "Haare entfernen", intervalRounds: 4 },
           ],
         },
       ],
@@ -46,7 +47,7 @@ describe("computeDueBlocks", () => {
     {
       id: "windows",
       name: "Fenster",
-      tasks: [{ id: "win", name: "Fenster putzen", intervalRounds: 3, subtasks: [] }],
+      tasks: [{ id: "win", name: "Fenster putzen", description: null, intervalRounds: 3, subtasks: [] }],
     },
     { id: "empty", name: "Leer", tasks: [] },
   ];
@@ -56,6 +57,12 @@ describe("computeDueBlocks", () => {
     expect(due.map((b) => b.id)).toEqual(["bath", "windows"]);
     expect(due[0].tasks[1]).toMatchObject({ id: "shower", intervalRounds: null });
     expect(due[0].tasks[1].subtasks.map((s) => s.id)).toEqual(["tiles", "drain"]);
+  });
+
+  it("carries descriptions of tasks and subtasks along", () => {
+    const due = computeDueBlocks(blocks, new Map(), 1);
+    expect(due[0].tasks.map((t) => t.description)).toEqual([null, "Mit Kalkreiniger"]);
+    expect(due[0].tasks[1].subtasks.map((s) => s.description)).toEqual([null, "Haare entfernen"]);
   });
 
   it("drops subtasks, containers and blocks that are not due", () => {

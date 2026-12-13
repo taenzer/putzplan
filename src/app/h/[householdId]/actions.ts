@@ -26,7 +26,7 @@ import {
   updateSettings,
 } from "@/server/services/households";
 import { checkItem, complainItem, dismissHint, uncheckItem } from "@/server/services/items";
-import { markAllRead } from "@/server/services/notifications";
+import { markAllRead, markRead } from "@/server/services/notifications";
 import { addPause, removePause } from "@/server/services/pauses";
 import { requireHouseholdMember } from "@/server/session";
 
@@ -90,6 +90,13 @@ export async function complainAction(_: ActionState, form: FormData): Promise<Ac
   redirect(str(form, "returnTo") || `/h/${str(form, "householdId")}`);
 }
 
+/** Complaint from the home screen: no redirect, the caller shows the result in place. */
+export async function complainItemAction(form: FormData): Promise<ActionState> {
+  return mutate(form, ({ db, userId }) =>
+    complainItem(db, { userId, itemId: str(form, "itemId"), reason: str(form, "reason") }),
+  );
+}
+
 export async function dismissHintAction(form: FormData) {
   await fireAndForget(form, ({ db, userId }) => dismissHint(db, { userId, itemId: str(form, "itemId") }));
 }
@@ -108,6 +115,26 @@ export async function handOverAction(_: ActionState, form: FormData): Promise<Ac
   );
   if (result?.error) return result;
   redirect(str(form, "returnTo") || `/h/${str(form, "householdId")}`);
+}
+
+/** Handover from the home screen's sheet: no redirect, the caller shows the result in place. */
+export async function handOverInlineAction(form: FormData): Promise<ActionState> {
+  return mutate(form, ({ db, userId }) =>
+    handOver(db, {
+      userId,
+      roundBlockId: str(form, "roundBlockId"),
+      itemId: str(form, "itemId") || null,
+      toUserId: str(form, "toUserId"),
+      reason: str(form, "reason"),
+    }),
+  );
+}
+
+/** Rejection from the home screen's sheet: no redirect. */
+export async function rejectHandoverInlineAction(form: FormData): Promise<ActionState> {
+  return mutate(form, ({ db, userId }) =>
+    rejectHandover(db, { userId, handoverId: str(form, "handoverId"), reason: str(form, "reason") }),
+  );
 }
 
 export async function rejectHandoverAction(_: ActionState, form: FormData): Promise<ActionState> {
@@ -138,6 +165,12 @@ export async function deleteCommentAction(form: FormData) {
 
 export async function markInboxReadAction(form: FormData) {
   await fireAndForget(form, ({ db, userId, householdId }) => markAllRead(db, householdId, userId));
+}
+
+/** Removes notifications from the home screen (they stay in the history as read). */
+export async function dismissNotificationsAction(householdId: string, ids: string[]): Promise<ActionState> {
+  const list = Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string").slice(0, 100) : [];
+  return mutateFor(householdId, ({ db, userId, householdId }) => markRead(db, householdId, userId, list));
 }
 
 // --- Pauses -----------------------------------------------------------------
@@ -208,7 +241,7 @@ export async function moveBlockAction(householdId: string, blockId: string, toIn
 
 export async function createTaskAction(
   householdId: string,
-  input: { blockId: string; parentTaskId: string | null; name: string; intervalRounds: number },
+  input: { blockId: string; parentTaskId: string | null; name: string; description: string; intervalRounds: number },
 ): Promise<ActionState> {
   const f = fields(input);
   return mutateFor(householdId, ({ db, userId }) =>
@@ -217,6 +250,7 @@ export async function createTaskAction(
       blockId: text(f.blockId),
       parentTaskId: text(f.parentTaskId) || null,
       name: text(f.name),
+      description: text(f.description),
       intervalRounds: Number(f.intervalRounds ?? 1),
     }),
   );
@@ -225,11 +259,17 @@ export async function createTaskAction(
 export async function updateTaskAction(
   householdId: string,
   taskId: string,
-  input: { name: string; intervalRounds: number },
+  input: { name: string; description: string; intervalRounds: number },
 ): Promise<ActionState> {
   const f = fields(input);
   return mutateFor(householdId, ({ db, userId }) =>
-    updateTask(db, { userId, taskId: text(taskId), name: text(f.name), intervalRounds: Number(f.intervalRounds) }),
+    updateTask(db, {
+      userId,
+      taskId: text(taskId),
+      name: text(f.name),
+      description: text(f.description),
+      intervalRounds: Number(f.intervalRounds),
+    }),
   );
 }
 
@@ -262,6 +302,15 @@ export async function updateSettingsAction(_: ActionState, form: FormData): Prom
   );
 }
 
+/** Form fields: `startsOn` (YYYY-MM-DD) and, for manual assignment, `block:<blockId>` = user id. */
 export async function startPlanAction(_: ActionState, form: FormData): Promise<ActionState> {
-  return mutate(form, ({ db, userId, householdId }) => startPlan(db, { userId, householdId }));
+  const assignments: Record<string, string> = {};
+  if (str(form, "assignMode") === "manual") {
+    for (const [key, value] of form.entries()) {
+      if (key.startsWith("block:") && typeof value === "string" && value) assignments[key.slice(6)] = value;
+    }
+  }
+  return mutate(form, ({ db, userId, householdId }) =>
+    startPlan(db, { userId, householdId, startsOn: str(form, "startsOn") || null, assignments }),
+  );
 }

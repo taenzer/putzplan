@@ -88,6 +88,8 @@ export const households = pgTable("household", {
   settingsUpdatedAt: ts("settings_updated_at").notNull().defaultNow(),
   planStartedAt: ts("plan_started_at"),
   firstRoundStartsAt: ts("first_round_starts_at"),
+  /** Blocks assigned by hand for the first round (block id → user id), SPEC §6.1. */
+  firstRoundAssignments: jsonb("first_round_assignments").$type<Record<string, string>>(),
   createdAt: createdAt(),
 });
 
@@ -158,6 +160,8 @@ export const tasks = pgTable(
     /** Set for subtasks (exactly one level). */
     parentTaskId: text("parent_task_id"),
     name: text("name").notNull(),
+    /** Optional short description, max. 255 characters (validated in the service). */
+    description: text("description"),
     position: integer("position").notNull(),
     intervalRounds: integer("interval_rounds").notNull().default(1),
     archivedAt: ts("archived_at"),
@@ -276,6 +280,7 @@ export const roundItems = pgTable(
     /** Container item for subtasks. */
     parentItemId: text("parent_item_id"),
     name: text("name").notNull(),
+    description: text("description"),
     position: integer("position").notNull(),
     isLeaf: boolean("is_leaf").notNull(),
     intervalRounds: integer("interval_rounds"),

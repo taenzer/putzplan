@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { createUser, hasTestDb, resetDb, testDb } from "@/test/db";
-import { events, notifications, roundBlocks, roundItems, roundMembers, rounds } from "../db/schema";
+import { events, notifications, roundBlocks, roundItems, roundMembers, rounds, users } from "../db/schema";
 import { loadHouseholdView, loadPreview, loadRecap } from "../queries/household-view";
 import { createBlock, createTask, updateTask } from "./config";
 import { addComment, deleteComment, editComment } from "./comments";
@@ -16,6 +16,7 @@ import {
   startPlan,
 } from "./households";
 import { checkItem, complainItem, uncheckItem } from "./items";
+import { markRead } from "./notifications";
 import { addPause, removePause } from "./pauses";
 import { advanceRounds, currentRound, latestRound } from "./rounds";
 
@@ -155,6 +156,39 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
     expect(log.map((e) => e.type)).toEqual(
       expect.arrayContaining(["checked", "container_completed", "unchecked", "container_reopened", "complained"]),
     );
+  });
+
+  it("shows complaints and notification targets on the home view", async () => {
+    const round = await advanceTo(R1);
+    const bath = await block(round.id, "Bad");
+    const holder = bath.holderId!;
+    const helper = [A, B, C].find((u) => u !== holder)!;
+    const sink = await item(round.id, "Waschbecken");
+    const sinkIn = (view: Awaited<ReturnType<typeof loadHouseholdView>>) =>
+      view.round!.blocks.find((b) => b.id === bath.id)!.items.find((i) => i.id === sink.id)!;
+
+    await checkItem(db, { userId: helper, itemId: sink.id, now: R1 });
+    await complainItem(db, { userId: holder, itemId: sink.id, reason: "Noch Zahnpasta", now: R1 });
+    await handOver(db, { userId: holder, roundBlockId: bath.id, toUserId: helper, reason: "Bin weg", now: R1 });
+
+    const view = await loadHouseholdView(db, household, helper, "member", R1);
+    expect(sinkIn(view).complained).toBe(true);
+    const complaint = view.notifications.find((n) => n.type === "complaint")!;
+    expect(complaint.roundBlockId).toBe(bath.id);
+    expect(view.notifications.find((n) => n.type === "handover_received")!.roundBlockId).toBe(bath.id);
+    // The recipient can reject the handover right on the home screen; the sender cannot.
+    expect(view.round!.incomingHandovers).toEqual([
+      expect.objectContaining({ fromUserId: holder, reason: "Bin weg", roundBlockId: bath.id, rootItemId: null }),
+    ]);
+    expect((await loadHouseholdView(db, household, holder, "member", R1)).round!.incomingHandovers).toEqual([]);
+
+    // Checking it off again clears the mark; removing a notification marks only that one as read.
+    await checkItem(db, { userId: helper, itemId: sink.id, now: R1 });
+    await markRead(db, household, helper, [complaint.id], R1);
+    const after = await loadHouseholdView(db, household, helper, "member", R1);
+    expect(sinkIn(after).complained).toBe(false);
+    expect(after.notifications.find((n) => n.id === complaint.id)!.readAt).toEqual(R1);
+    expect(after.unreadCount).toBe(view.unreadCount - 1);
   });
 
   it("hands over with inheritance and supports rejection", async () => {
@@ -322,12 +356,19 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
     const balcony = await createBlock(db, { userId: A, householdId: household, name: "Balkon" });
     await createTask(db, { userId: A, blockId: balcony, name: "Fegen" });
     const spuelen = await item(r1.id, "Spülen");
-    await updateTask(db, { userId: A, taskId: spuelen.taskId, name: "Abwasch", intervalRounds: 1 });
+    await updateTask(db, {
+      userId: A,
+      taskId: spuelen.taskId,
+      name: "Abwasch",
+      description: "Mit Spüli, Pfannen einweichen",
+      intervalRounds: 1,
+    });
 
     expect((await db.select().from(roundBlocks).where(eq(roundBlocks.roundId, r1.id))).map((b) => b.name)).not.toContain(
       "Balkon",
     );
     expect((await item(r1.id, "Spülen")).name).toBe("Spülen");
+    expect((await item(r1.id, "Spülen")).description).toBeNull();
 
     const preview = await loadPreview(db, household);
     expect(preview!.startsAt).toEqual(r1.endsAt);
@@ -337,7 +378,7 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
     expect((await db.select().from(roundBlocks).where(eq(roundBlocks.roundId, r2.id))).map((b) => b.name)).toContain(
       "Balkon",
     );
-    expect(await item(r2.id, "Abwasch")).toBeDefined();
+    expect((await item(r2.id, "Abwasch")).description).toBe("Mit Spüli, Pfannen einweichen");
   });
 
   it("handles comments", async () => {
@@ -358,6 +399,20 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
     // Comments of a closed round are read-only.
     await expectError(addComment(db, { userId: B, roundBlockId: kitchen.id, text: "zu spät", now: R2 }), "round_not_active");
     expect(second).toBeTruthy();
+  });
+
+  it("requires the admin's name when creating a household", async () => {
+    const D = await createUser(db, "Dora");
+    await db.update(users).set({ name: null }).where(eq(users.id, D));
+    await expectError(createHousehold(db, { userId: D, name: "Zweite WG", displayName: "  ", now: T0 }), "invalid_input");
+    await expectError(
+      createHousehold(db, { userId: D, name: "Zweite WG", displayName: "x".repeat(41), now: T0 }),
+      "invalid_input",
+    );
+    expect((await db.select().from(users).where(eq(users.id, D)))[0].name).toBeNull();
+
+    await createHousehold(db, { userId: D, name: "Zweite WG", displayName: " Dora D. ", now: T0 });
+    expect((await db.select().from(users).where(eq(users.id, D)))[0].name).toBe("Dora D.");
   });
 
   it("invalidates old invite links", async () => {
@@ -405,5 +460,69 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
     expect(view.recap!.handovers).toMatchObject([{ from: S, to: F, reason: "Hab Prüfungen", rejected: false }]);
     expect(view.recap!.members.find((m) => m.userId === F)).toMatchObject({ responsibleTotal: 1, responsibleDone: 1 });
     expect(view.people.map((p) => p.name)).toEqual(["Pia", "Quinn"]);
+  });
+
+  it("takes over a running plan with a backdated start and blocks assigned by hand", async () => {
+    await resetDb(db);
+    const P = await createUser(db, "Pia");
+    const Q = await createUser(db, "Quinn");
+    const S = await createUser(db, "Sam");
+    household = await createHousehold(db, { userId: P, name: "WG", now: T0 });
+    const invite = await getOrCreateInvite(db, { userId: P, householdId: household, now: T0 });
+    await joinHousehold(db, { userId: Q, token: invite.token, now: T0 });
+    // Joins after the backdated start, but before the plan is started.
+    await joinHousehold(db, { userId: S, token: invite.token, now: berlin("2026-12-08T20:00") });
+    const ids: Record<string, string> = {};
+    for (const [name, task] of [
+      ["Küche", "Spülen"],
+      ["Bad", "Waschbecken"],
+      ["Flur", "Saugen"],
+    ]) {
+      ids[name] = await createBlock(db, { userId: P, householdId: household, name });
+      await createTask(db, { userId: P, blockId: ids[name], name: task });
+    }
+
+    const thursday = berlin("2026-12-10T18:00");
+    const manual = { [ids.Küche]: S, [ids.Bad]: S, [ids.Flur]: Q };
+    // Only start weekdays whose round is still running (or the next one) can be chosen.
+    await expectError(startPlan(db, { userId: P, householdId: household, startsOn: "2026-11-30", now: thursday }), "invalid_input");
+    await expectError(startPlan(db, { userId: P, householdId: household, startsOn: "2026-12-08", now: thursday }), "invalid_input");
+    await expectError(
+      startPlan(db, { userId: P, householdId: household, startsOn: "2026-12-07", assignments: { [ids.Bad]: "nobody" }, now: thursday }),
+      "invalid_input",
+    );
+    await expectError(
+      startPlan(db, { userId: Q, householdId: household, startsOn: "2026-12-07", now: thursday }),
+      "not_admin",
+    );
+
+    await startPlan(db, { userId: P, householdId: household, startsOn: "2026-12-07", assignments: manual, now: thursday });
+    await expectError(startPlan(db, { userId: P, householdId: household, now: thursday }), "plan_already_started");
+
+    // The first round runs right away, with the blocks as assigned by hand.
+    const r1 = await advanceTo(thursday);
+    expect(r1).toMatchObject({ seq: 1, activeSeq: 1, status: "active" });
+    expect(r1.startsAt).toEqual(berlin("2026-12-07T00:00"));
+    expect(r1.endsAt).toEqual(berlin("2026-12-14T00:00"));
+    for (const name of ["Küche", "Bad", "Flur"]) {
+      expect((await block(r1.id, name)).assignedUserId).toBe(manual[ids[name]]);
+      expect((await block(r1.id, name)).holderId).toBe(manual[ids[name]]);
+    }
+    const members = await db.select().from(roundMembers).where(eq(roundMembers.roundId, r1.id));
+    expect(new Map(members.map((m) => [m.userId, [m.quota, m.gotExtra]]))).toEqual(
+      new Map([
+        [P, [0, false]],
+        [Q, [1, false]],
+        [S, [2, true]],
+      ]),
+    );
+    await checkItem(db, { userId: S, itemId: (await item(r1.id, "Spülen")).id, now: thursday });
+
+    // From the second round on everything is automatic again: nobody keeps their block.
+    const r2 = await advanceTo(R2);
+    expect((await block(r2.id, "Flur")).assignedUserId).toBe(S);
+    expect([(await block(r2.id, "Küche")).assignedUserId, (await block(r2.id, "Bad")).assignedUserId].sort()).toEqual(
+      [P, Q].sort(),
+    );
   });
 });

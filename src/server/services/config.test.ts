@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createUser, hasTestDb, resetDb, testDb } from "@/test/db";
-import { createBlock, createTask, loadConfigForEditor, moveBlock, moveTask, reorderedPositions } from "./config";
+import {
+  createBlock,
+  createTask,
+  loadConfigForEditor,
+  moveBlock,
+  moveTask,
+  reorderedPositions,
+  updateTask,
+} from "./config";
 import { createHousehold, getOrCreateInvite, joinHousehold } from "./households";
 
 const rows = (...ids: string[]) => ids.map((id, position) => ({ id, position }));
@@ -105,5 +113,28 @@ describe.skipIf(!hasTestDb)("moving blocks and tasks (integration)", () => {
     const sink = await createTask(db, { userId: admin, blockId: bath, name: "Waschbecken" });
     await expect(moveBlock(db, { userId: member, blockId: bath, toIndex: 1 })).rejects.toMatchObject({ code: "not_admin" });
     await expect(moveTask(db, { userId: member, taskId: sink, toIndex: 0 })).rejects.toMatchObject({ code: "not_admin" });
+  });
+
+  it("stores an optional description of up to 255 characters", async () => {
+    const bath = await createBlock(db, { userId: admin, householdId: household, name: "Bad" });
+    const shower = await createTask(db, { userId: admin, blockId: bath, name: "Dusche", description: "  Mit Kalkreiniger " });
+    const drain = await createTask(db, { userId: admin, blockId: bath, parentTaskId: shower, name: "Abfluss" });
+    const descriptions = async () =>
+      (await loadConfigForEditor(db, household))[0].tasks.flatMap((t) => [t.description, ...t.subtasks.map((s) => s.description)]);
+    expect(await descriptions()).toEqual(["Mit Kalkreiniger", null]);
+
+    await updateTask(db, { userId: admin, taskId: drain, name: "Abfluss", description: "x".repeat(255), intervalRounds: 1 });
+    // Without a description the update keeps it; an empty one removes it.
+    await updateTask(db, { userId: admin, taskId: shower, name: "Duschen", intervalRounds: 1 });
+    expect(await descriptions()).toEqual(["Mit Kalkreiniger", "x".repeat(255)]);
+    await updateTask(db, { userId: admin, taskId: shower, name: "Duschen", description: "   ", intervalRounds: 1 });
+    expect(await descriptions()).toEqual([null, "x".repeat(255)]);
+
+    await expect(
+      createTask(db, { userId: admin, blockId: bath, name: "Spiegel", description: "x".repeat(256) }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(
+      updateTask(db, { userId: admin, taskId: drain, name: "Abfluss", description: "x".repeat(256), intervalRounds: 1 }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
   });
 });

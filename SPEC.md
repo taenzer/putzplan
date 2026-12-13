@@ -61,7 +61,7 @@ All members see everything: all blocks, responsibilities, reasons, comments, the
 
 - **Login** exclusively via third parties or passwordless: **Google**, **Microsoft**, **email magic link**. No passwords of our own.
 - Display name is taken from the provider and is editable.
-- **Without an invite link**: after the first login → "create household" → the person becomes admin. Further households can be created at any time.
+- **Without an invite link**: after the first login → "create household" → the person becomes admin. Further households can be created at any time. Creating a household requires the admin's **display name** (prefilled from the provider if it has one; magic-link sign-ins have none).
 - **Multiple households** per person, switchable via a menu.
 - **Invitation**: one link per household, multi-use, **valid for 7 days**. The admin can regenerate it at any time (the old one becomes invalid). Open link → log in → join.
 - **New members** enter the rotation from the **next round**, but can help out immediately.
@@ -81,6 +81,7 @@ Household
 ```
 
 - New households start **empty** (no templates).
+- Every task and subtask can have an optional short **description** („Beschreibung“, max. 255 characters), e.g. what to use or what to watch out for. It is shown below the item's name in the round, and like everything else in the configuration it takes effect from the next round (§5.3).
 - Every leaf has an **interval** "every k rounds" (k ≥ 1, default 1). Containers have no interval of their own.
 - Deleting blocks/tasks = **archiving**; history is preserved.
 
@@ -108,6 +109,8 @@ Household
 - Fixed length per household, starting on the start weekday at 00:00 in the household's time zone.
 - Rounds run **automatically** one after another; nobody has to start anything.
 - **First round**: the admin sets everything up and clicks "start plan" once. The first round starts on the **next start weekday**; until then the distribution is visible as a preview.
+- **Taking over a running plan**: when starting the plan, the admin can instead pick an **earlier start weekday whose round is still running** (e.g. last Monday with weekly rounds), for households that already run their plan on paper. The first round then runs immediately; everyone who was a member when the plan was started takes part. Rounds that would already have ended cannot be chosen.
+- **Manual first assignment**: when starting the plan, the admin can also assign the blocks of the first round by hand (prefilled with the app's suggestion), in any distribution. From the second round on everything is automatic; the rotation (§8) continues from the manual assignment as if the app had made it.
 
 ### 6.2 End of round
 
@@ -191,7 +194,7 @@ There is deliberately **no algorithmic workload balancing**. Fairness for rare t
 
 ## 14. Notifications
 
-MVP: **in-app only**: badge and "inbox" area for
+MVP: **in-app only**: unread notifications with a count at the top of the home screen ("Benachrichtigungen"); swiping one away or tapping it (which opens the block it is about) marks it as read. They are about
 - a received handover,
 - a rejection of one's own handover,
 - a complaint on a leaf one is responsible for or checked off,
@@ -204,13 +207,16 @@ No push, no emails (except the magic-link login).
 - **Mobile-first**, installable as a **PWA**, also usable on desktop. Offline support is not a goal.
 - **German only**, all strings centralised (i18n-ready).
 - **Home screen** from top to bottom:
-  1. Inbox ("Neu für dich")
-  2. Recap of the previous round (collapsible)
-  3. **My tasks** ("Meine Aufgaben"): own blocks plus individually taken-over items, with progress and fairness hints
-  4. **The others** ("Die anderen"): all other blocks with progress, expandable for helping out, including orphaned items
-- Further areas: next-round preview, pauses, household switcher.
+  1. **Round and progress**: "Runde 7 (14.12.–20.12.)" with a countdown to the end of the round (whole days while at least one day is left, then hh:mm:ss; its colour shows the urgency and turns neutral once everything is done) and a progress bar of the viewer's top-level tasks ("3/9 erledigt"; a task with subtasks counts once; complained tasks in yellow).
+  2. **Notifications** ("Benachrichtigungen", §14)
+  3. Recap of the previous round (collapsible)
+  4. **My tasks** ("Meine Aufgaben"): own blocks plus individually taken-over items as collapsed cards with a progress ring (all leaves; complained ones in yellow). Expanding a card lists its tasks to check off; subtasks are indented under their task, descriptions sit behind an ⓘ icon, check-offs by someone else show their initial and "erledigt von …" and open the complaint form when tapped. **Press and hold** a task or subtask (desktop: right-click) to hand it over, or a card's header to hand over the whole block; a bottom sheet asks for the recipient and the reason (§10). A handover to the viewer shows as a note at the top of the expanded card with a "Zurückweisen" button. Fairness hints sit under their task and open the same handover sheet, pre-filled.
+  5. **The others** ("Die anderen"): all other blocks, visually reduced, with a small progress ring; expandable for helping out (check off, undo own check-offs, complain about others'), including orphaned items. Tasks with subtasks look as in "My tasks" (progress pie, count, subtasks indented behind a guide line), only smaller and tighter.
+- Every card has a small comments badge (count) left of its expand chevron; it opens the block's thread in a bottom sheet (§12).
+- **Rewards**: confetti and a short two-note "pling" when checking off, a "Super!" when a card is complete and a full-screen "Alles erledigt!" with a short fanfare once all of one's own tasks of the round are done. The sounds are synthesised in the browser and follow the device's silent mode where the browser allows it.
+- Further areas: next-round preview, pauses, household switcher (icon right next to the household name in the header; lists all households and "create another household").
 - **Manage page** ("Haushalt verwalten"): one central place with tabs for the configuration (blocks & tasks), members & invitation, and the household settings. Every member sees it read-only (§3); only the admin gets the editors, the invite link, the member actions and the "start plan" step while the plan has not started.
-- **Block editor** (admin): blocks are cards listing their tasks, without any settings in the list. Tapping a task opens a bottom sheet with its name, interval ("Wiederholen", collapsed by default) and subtasks; a subtask opens in the same sheet with a way back. Press-and-hold and drag (mouse: just drag) reorders blocks, tasks and subtasks; swiping left deletes after a confirmation; a pencil next to a title toggles renaming; a floating + button opens a small menu to create a block or a task. Keyboard: Alt+↑/↓ moves the focused row, Delete deletes it.
+- **Block editor** (admin): blocks are cards listing their tasks, without any settings in the list. Tapping a task opens a bottom sheet with its name, description, interval ("Wiederholen", collapsed by default) and subtasks; a subtask opens in the same sheet with a way back. Press-and-hold and drag (mouse: just drag) reorders blocks, tasks and subtasks; swiping left deletes after a confirmation; a pencil next to a title toggles renaming; a floating + button opens a small menu to create a block or a task. Keyboard: Alt+↑/↓ moves the focused row, Delete deletes it.
 
 ## 16. Technology & operations
 
@@ -230,12 +236,14 @@ No push, no emails (except the magic-link login).
 user, account, session, verification_token      – Auth.js standard tables
 
 household(id, name, timezone, round_length_weeks, start_weekday,
-          fairness_threshold, plan_started_at)    – draft settings
+          fairness_threshold, plan_started_at,
+          first_round_starts_at, first_round_assignments?) – draft settings; manual
+                                                    assignment of the first round (§6.1)
 membership(household_id, user_id, role[admin|member], joined_at, left_at)
 invite(household_id, token, expires_at, created_by, revoked_at)
 
 block(id, household_id, name, position, archived_at)            – draft
-task(id, block_id, parent_task_id?, name, position,
+task(id, block_id, parent_task_id?, name, description?, position,
      interval_rounds?, archived_at)                             – draft; interval on leaves only
 
 pause(household_id, user_id?, from_date, to_date, created_by)   – user_id null = whole household;
@@ -244,7 +252,7 @@ round(id, household_id, seq, active_seq?, starts_at, ends_at,
       status[active|closed|paused], settings_snapshot)          – active_seq counts non-paused rounds only
 round_block(id, round_id, block_id, name, position,
             assigned_user_id)                                   – original assignment (basis of rotation)
-round_item(id, round_block_id, task_id, parent_item_id?, name,
+round_item(id, round_block_id, task_id, parent_item_id?, name, description?,
            is_leaf, interval_rounds?, responsible_user_id?,     – null = orphaned
            completed_at?, completed_by?)                        – cache; source of truth is the event log
 

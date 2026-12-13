@@ -85,11 +85,14 @@ export interface FairnessHintView {
 export interface ItemView {
   id: string;
   name: string;
+  description: string | null;
   isLeaf: boolean;
   intervalRounds: number | null;
   responsibleId: string | null;
   completedAt: Date | null;
   completedBy: string | null;
+  /** Open again because of a complaint in this round (and not re-checked or undone since). */
+  complained: boolean;
   subtasks: ItemView[];
   hint: FairnessHintView | null;
   /** Open handover to the viewer that can still be rejected. */
@@ -125,6 +128,8 @@ export interface RoundView {
   endsAt: Date;
   pausedUserIds: string[];
   blocks: BlockView[];
+  /** Handovers to the viewer in this round that they can still reject. */
+  incomingHandovers: { id: string; fromUserId: string; reason: string; roundBlockId: string; rootItemId: string | null }[];
 }
 
 function leafStats(items: ItemView[]): { done: number; total: number } {
@@ -144,7 +149,7 @@ function leafStats(items: ItemView[]): { done: number; total: number } {
 }
 
 async function loadRoundView(db: Executor, round: Round, viewerId: string, people: Person[]): Promise<RoundView> {
-  const [blockRows, itemRows, memberRows, commentRows, openHandovers, dismissed] = await Promise.all([
+  const [blockRows, itemRows, memberRows, commentRows, openHandovers, dismissed, checkLog] = await Promise.all([
     db.select().from(roundBlocks).where(eq(roundBlocks.roundId, round.id)).orderBy(asc(roundBlocks.position)),
     db.select().from(roundItems).where(eq(roundItems.roundId, round.id)).orderBy(asc(roundItems.position)),
     db.select().from(roundMembers).where(eq(roundMembers.roundId, round.id)),
@@ -163,7 +168,16 @@ async function loadRoundView(db: Executor, round: Round, viewerId: string, peopl
       .from(hintDismissals)
       .innerJoin(roundItems, eq(roundItems.id, hintDismissals.roundItemId))
       .where(and(eq(roundItems.roundId, round.id), eq(hintDismissals.userId, viewerId))),
+    db
+      .select({ roundItemId: events.roundItemId, type: events.type })
+      .from(events)
+      .where(and(eq(events.roundId, round.id), inArray(events.type, ["checked", "unchecked", "complained"])))
+      .orderBy(asc(events.createdAt), asc(events.id)),
   ]);
+
+  // The latest check-related event per leaf: "complained" means it is open because of a complaint.
+  const lastCheckEvent = new Map<string, string>();
+  for (const e of checkLog) if (e.roundItemId) lastCheckEvent.set(e.roundItemId, e.type);
 
   const pausedUserIds = memberRows.filter((m) => m.paused).map((m) => m.userId);
   const hints =
@@ -181,11 +195,13 @@ async function loadRoundView(db: Executor, round: Round, viewerId: string, peopl
   const toView = (row: (typeof itemRows)[number]): ItemView => ({
     id: row.id,
     name: row.name,
+    description: row.description,
     isLeaf: row.isLeaf,
     intervalRounds: row.intervalRounds,
     responsibleId: row.responsibleId,
     completedAt: row.completedAt,
     completedBy: row.completedBy,
+    complained: !row.completedAt && lastCheckEvent.get(row.id) === "complained",
     subtasks: itemRows.filter((s) => s.parentItemId === row.id).map(toView),
     hint: hints.get(row.id) ?? null,
     rejectableHandoverId: rejectableByItem.get(row.id) ?? null,
@@ -222,6 +238,13 @@ async function loadRoundView(db: Executor, round: Round, viewerId: string, peopl
     endsAt: round.endsAt,
     pausedUserIds,
     blocks: blocksView,
+    incomingHandovers: openHandovers.map((h) => ({
+      id: h.id,
+      fromUserId: h.fromUserId,
+      reason: h.reason,
+      roundBlockId: h.roundBlockId,
+      rootItemId: h.rootItemId,
+    })),
   };
 }
 
@@ -387,6 +410,43 @@ export async function loadRecap(db: Executor, round: Round): Promise<RecapView> 
 // Home view
 // ---------------------------------------------------------------------------
 
+export type NotificationView = Awaited<ReturnType<typeof listNotifications>>[number] & {
+  /** The block of the running round the notification is about, if any. */
+  roundBlockId: string | null;
+};
+
+/** Resolves which block of the running round each notification refers to. */
+async function withTargets(
+  db: Executor,
+  rows: Awaited<ReturnType<typeof listNotifications>>,
+  round: RoundView | null,
+): Promise<NotificationView[]> {
+  const text = (value: unknown) => (typeof value === "string" ? value : null);
+  const handoverIds = [...new Set(rows.map((n) => text(n.payload.handoverId)).filter((id): id is string => !!id))];
+  const handoverBlocks = new Map<string, string>();
+  if (round && handoverIds.length > 0) {
+    const found = await db
+      .select({ id: handovers.id, roundBlockId: handovers.roundBlockId })
+      .from(handovers)
+      .where(and(inArray(handovers.id, handoverIds), eq(handovers.roundId, round.id)));
+    for (const h of found) handoverBlocks.set(h.id, h.roundBlockId);
+  }
+  const itemBlocks = new Map<string, string>();
+  for (const block of round?.blocks ?? []) {
+    for (const item of block.items) {
+      itemBlocks.set(item.id, block.id);
+      for (const sub of item.subtasks) itemBlocks.set(sub.id, block.id);
+    }
+  }
+  return rows.map((n) => {
+    const handoverId = text(n.payload.handoverId);
+    const itemId = text(n.payload.itemId);
+    const roundBlockId =
+      (handoverId && handoverBlocks.get(handoverId)) || (itemId && itemBlocks.get(itemId)) || null;
+    return { ...n, roundBlockId };
+  });
+}
+
 export interface HouseholdView {
   household: Household;
   viewerId: string;
@@ -395,7 +455,7 @@ export interface HouseholdView {
   /** The running round (active, or a paused one that is currently in progress). */
   round: RoundView | null;
   recap: RecapView | null;
-  notifications: Awaited<ReturnType<typeof listNotifications>>;
+  notifications: NotificationView[];
   unreadCount: number;
   nextRoundStartsAt: Date | null;
 }
@@ -425,13 +485,14 @@ export async function loadHouseholdView(
     .orderBy(desc(rounds.seq))
     .limit(1);
 
-  const notificationRows = await listNotifications(db, householdId, viewerId);
+  const round = running ? await loadRoundView(db, running, viewerId, people) : null;
+  const notificationRows = await withTargets(db, await listNotifications(db, householdId, viewerId), round);
   return {
     household,
     viewerId,
     viewerRole,
     people,
-    round: running ? await loadRoundView(db, running, viewerId, people) : null,
+    round,
     recap: previous ? await loadRecap(db, previous) : null,
     notifications: notificationRows,
     unreadCount: notificationRows.filter((n) => !n.readAt).length,

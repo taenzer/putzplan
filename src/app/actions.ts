@@ -15,7 +15,11 @@ export async function createHouseholdAction(_: ActionState, form: FormData): Pro
   const user = await requireUser();
   let id = "";
   const result = await runAction(async () => {
-    id = await createHousehold(getDb(), { userId: user.id, name: str(form, "name") });
+    id = await createHousehold(getDb(), {
+      userId: user.id,
+      name: str(form, "name"),
+      displayName: str(form, "displayName"),
+    });
   });
   if (result?.error) return result;
   redirect(`/h/${id}/manage`);

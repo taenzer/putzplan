@@ -2,10 +2,9 @@ import Link from "next/link";
 import { dismissHintAction } from "@/app/h/[householdId]/actions";
 import { de } from "@/i18n/de";
 import { formatDateTime } from "@/lib/format";
-import type { BlockView, ItemView } from "@/server/queries/household-view";
+import type { ItemView } from "@/server/queries/household-view";
 import { CheckToggle } from "./check-toggle";
-import { ChevronIcon } from "./icons";
-import { Badge, buttonClass, cx, ProgressBar } from "./ui";
+import { buttonClass, cx } from "./ui";
 
 /** Shared rendering context for round views. */
 export interface RoundContext {
@@ -79,6 +78,17 @@ export function ItemRow({
           <p className={cx("font-medium leading-7", item.completedAt && "text-muted line-through decoration-1")}>
             {item.name}
           </p>
+          {item.description && (
+            <p
+              className={cx(
+                "whitespace-pre-line break-words text-sm leading-snug text-muted",
+                // Compact lists (home screen) keep it short; the block page shows all of it.
+                !showActions && "line-clamp-2",
+              )}
+            >
+              {item.description}
+            </p>
+          )}
           <ItemMeta item={item} ctx={ctx} holderId={holderId} />
           {showActions && (canHandOver || canComplain || item.rejectableHandoverId) && (
             <div className="mt-1 flex flex-wrap gap-2">
@@ -146,75 +156,5 @@ export function ItemRow({
         </div>
       </div>
     </li>
-  );
-}
-
-export function BlockCard({
-  block,
-  ctx,
-  collapsible,
-  highlightMine,
-}: {
-  block: BlockView;
-  ctx: RoundContext;
-  collapsible?: boolean;
-  highlightMine?: boolean;
-}) {
-  const href = `/h/${ctx.householdId}/b/${block.id}`;
-  const header = (
-    <div className="flex items-center gap-3">
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <h3 className="truncate text-base font-semibold">{block.name}</h3>
-          {block.rejectableHandoverId && <Badge tone="warn">{de.item.handOver}</Badge>}
-        </div>
-        <p className="text-xs text-muted">
-          {block.holderId === ctx.viewerId
-            ? de.home.progress(block.done, block.total)
-            : `${block.holderId ? de.home.blockHeldBy(ctx.nameOf(block.holderId)) : de.common.orphaned} · ${de.home.progress(block.done, block.total)}`}
-          {block.comments.length > 0 && ` · 💬 ${block.comments.length}`}
-        </p>
-      </div>
-      <Link href={href} className="flex items-center text-sm font-medium text-accent" aria-label={de.home.openBlock}>
-        {de.home.openBlock}
-        <ChevronIcon width={16} height={16} />
-      </Link>
-    </div>
-  );
-  const list = (
-    <ul className="mt-2 divide-y divide-border">
-      {block.items.map((item) => (
-        <ItemRow key={item.id} item={item} ctx={ctx} holderId={block.holderId} roundBlockId={block.id} />
-      ))}
-    </ul>
-  );
-  const mineInside =
-    highlightMine &&
-    block.items.some(
-      (i) => i.responsibleId === ctx.viewerId || i.subtasks.some((s) => s.responsibleId === ctx.viewerId),
-    );
-
-  return (
-    <section
-      className={cx(
-        "rounded-2xl border bg-surface p-4 shadow-sm",
-        mineInside ? "border-accent" : "border-border",
-      )}
-    >
-      {collapsible ? (
-        <details>
-          <summary>{header}</summary>
-          {list}
-        </details>
-      ) : (
-        <>
-          {header}
-          {list}
-        </>
-      )}
-      <div className="mt-3">
-        <ProgressBar done={block.done} total={block.total} />
-      </div>
-    </section>
   );
 }

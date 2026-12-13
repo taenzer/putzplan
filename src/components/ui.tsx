@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { BackIcon } from "./icons";
 
 /** Small, dependency-free UI kit (server-safe). */
 
@@ -29,6 +30,19 @@ export function ButtonLink({
   ...props
 }: ComponentProps<typeof Link> & { variant?: ButtonVariant; small?: boolean }) {
   return <Link className={buttonClass(variant, small, className)} {...props} />;
+}
+
+/** "Back" link at the top of a page outside the household area. */
+export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="-ml-1 mb-3 inline-flex h-10 items-center gap-0.5 rounded-lg pl-0.5 pr-2.5 font-semibold text-accent hover:bg-surface-muted"
+    >
+      <BackIcon width={20} height={20} strokeWidth={2.2} />
+      {children}
+    </Link>
+  );
 }
 
 export function Card({
