@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { addCommentAction, deleteCommentAction, editCommentAction } from "@/app/h/[householdId]/actions";
+import { addCommentAction, deleteCommentAction, editCommentAction } from "@/app/(household)/actions";
 import { de } from "@/i18n/de";
 import type { HomeBlock } from "@/lib/home-model";
 import { SendIcon } from "../icons";

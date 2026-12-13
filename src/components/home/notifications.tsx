@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type PointerEvent } from "react";
-import { dismissNotificationsAction } from "@/app/h/[householdId]/actions";
+import { dismissNotificationsAction } from "@/app/(household)/actions";
 import { de } from "@/i18n/de";
 import type { HomeNotification } from "@/lib/home-model";
 import { AlertIcon, RefreshIcon, SwitchIcon, TrashIcon, UndoIcon } from "../icons";

@@ -1,4 +1,4 @@
-import { addCommentAction, deleteCommentAction, editCommentAction } from "@/app/h/[householdId]/actions";
+import { addCommentAction, deleteCommentAction, editCommentAction } from "@/app/(household)/actions";
 import { de } from "@/i18n/de";
 import { formatDateTime } from "@/lib/format";
 import type { CommentView } from "@/server/queries/household-view";

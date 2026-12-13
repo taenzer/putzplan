@@ -7,7 +7,7 @@ import {
   handOverInlineAction,
   rejectHandoverInlineAction,
   toggleItemAction,
-} from "@/app/h/[householdId]/actions";
+} from "@/app/(household)/actions";
 import { de } from "@/i18n/de";
 import type { HomeBlock, HomeIncoming, HomeItem, HomeNotification, HomeRoundModel } from "@/lib/home-model";
 import { SwitchIcon } from "../icons";

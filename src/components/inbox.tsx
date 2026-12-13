@@ -25,13 +25,11 @@ export function InboxList({
   items,
   timezone,
   nameOf,
-  householdId,
   rejectable,
 }: {
   items: Notification[];
   timezone: string;
   nameOf: (id: string | null) => string;
-  householdId: string;
   /** Handover ids that can still be rejected by the viewer. */
   rejectable: Set<string>;
 }) {
@@ -53,7 +51,7 @@ export function InboxList({
             <div className="mt-1 flex items-center justify-between gap-2">
               <span className="text-xs text-muted">{formatDateTime(n.createdAt, timezone)}</span>
               {n.type === "handover_received" && p.handoverId && rejectable.has(p.handoverId) && (
-                <Link href={`/h/${householdId}/reject/${p.handoverId}`} className="text-xs font-semibold text-accent">
+                <Link href={`/reject/${p.handoverId}`} className="text-xs font-semibold text-accent">
                   {de.item.reject}
                 </Link>
               )}

@@ -6,13 +6,13 @@ import { de } from "@/i18n/de";
 import { CalendarIcon, GearIcon, HomeIcon } from "./icons";
 import { cx } from "./ui";
 
-export function BottomNav({ householdId }: { householdId: string }) {
+/** Sections of the active household (SPEC §15). */
+export function BottomNav() {
   const pathname = usePathname();
-  const base = `/h/${householdId}`;
   const items = [
-    { href: base, label: de.nav.home, icon: HomeIcon, exact: true },
-    { href: `${base}/plan`, label: de.nav.plan, icon: CalendarIcon },
-    { href: `${base}/manage`, label: de.nav.manage, icon: GearIcon },
+    { href: "/", label: de.nav.home, icon: HomeIcon, exact: true },
+    { href: "/plan", label: de.nav.plan, icon: CalendarIcon },
+    { href: "/manage", label: de.nav.manage, icon: GearIcon },
   ];
   return (
     <nav

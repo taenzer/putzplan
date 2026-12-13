@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { appVersion } from "@/config/app";
 import { BackLink, Badge, ButtonLink, Card, Field, inputClass, PageTitle, SectionTitle } from "@/components/ui";
@@ -7,21 +6,18 @@ import { de } from "@/i18n/de";
 import { getDb } from "@/server/db";
 import { listHouseholdsForUser } from "@/server/services/households";
 import { requireUser } from "@/server/session";
-import { deleteAccountAction, updateDisplayNameAction } from "../actions";
+import { deleteAccountAction, switchHouseholdAction, updateDisplayNameAction } from "../actions";
 import { signOutAction } from "../login/actions";
 
 export const metadata: Metadata = { title: de.account.title };
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+export default async function AccountPage() {
   const user = await requireUser("/account");
   const households = await listHouseholdsForUser(getDb(), user.id);
-  const { from } = await searchParams;
-  // Back to the household the page was opened from, if the user still belongs to it.
-  const back = households.find((h) => h.id === from) ?? households[0];
 
   return (
     <main className="mx-auto max-w-md px-4 py-8">
-      {back && <BackLink href={`/h/${back.id}`}>{de.common.back}</BackLink>}
+      {households.length > 0 && <BackLink href="/">{de.common.back}</BackLink>}
       <PageTitle sub={user.email ?? undefined}>{de.account.title}</PageTitle>
 
       <Card>
@@ -36,13 +32,19 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <SectionTitle>{de.account.households}</SectionTitle>
       <Card className="divide-y divide-border p-0">
         {households.map((h) => (
-          <Link key={h.id} href={`/h/${h.id}`} className="flex items-center justify-between px-4 py-3 hover:bg-surface-muted">
-            <span className="font-medium">{h.name}</span>
-            {h.role === "admin" && <Badge tone="accent">{de.members.admin}</Badge>}
-          </Link>
+          <form key={h.id} action={switchHouseholdAction}>
+            <input type="hidden" name="householdId" value={h.id} />
+            <button
+              type="submit"
+              className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-surface-muted"
+            >
+              <span className="font-medium">{h.name}</span>
+              {h.role === "admin" && <Badge tone="accent">{de.members.admin}</Badge>}
+            </button>
+          </form>
         ))}
         <div className="px-4 py-3">
-          <ButtonLink href={back ? `/start?from=${back.id}` : "/start"} variant="ghost" small>
+          <ButtonLink href="/start" variant="ghost" small>
             + {de.account.newHousehold}
           </ButtonLink>
         </div>

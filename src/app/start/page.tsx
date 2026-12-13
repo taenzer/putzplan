@@ -9,15 +9,13 @@ import { createHouseholdAction } from "../actions";
 
 export const metadata: Metadata = { title: de.start.title };
 
-export default async function StartPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+export default async function StartPage() {
   const user = await requireUser("/start");
+  // Users who already have a household come here to create another one, and can go back to it.
   const households = await listHouseholdsForUser(getDb(), user.id);
-  const { from } = await searchParams;
-  // Users who already have a household come here to create another one.
-  const back = households.find((h) => h.id === from) ?? households[0];
   return (
     <main className="mx-auto max-w-md px-4 py-10">
-      {back && <BackLink href={`/h/${back.id}`}>{de.common.back}</BackLink>}
+      {households.length > 0 && <BackLink href="/">{de.common.back}</BackLink>}
       <PageTitle sub={de.start.intro}>{de.start.title}</PageTitle>
       <Card>
         <ActionForm action={createHouseholdAction}>

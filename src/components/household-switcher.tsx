@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { switchHouseholdAction } from "@/app/actions";
 import { de } from "@/i18n/de";
 import { CheckIcon, CloseIcon, PlusIcon, SwitchIcon } from "./icons";
 import { Sheet } from "./sheet";
@@ -45,27 +46,30 @@ export function HouseholdSwitcher({ currentId, households }: { currentId: string
               const current = h.id === currentId;
               return (
                 <li key={h.id}>
-                  <Link
-                    href={`/h/${h.id}`}
-                    onClick={close}
-                    aria-current={current ? "page" : undefined}
-                    className={cx(
-                      "flex min-h-13 items-center gap-3 px-3 py-2 first:rounded-t-xl hover:bg-surface-muted",
-                      current && "font-semibold",
-                    )}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{h.name}</span>
-                    {h.isAdmin && <Badge tone="accent">{de.members.admin}</Badge>}
-                    <span className="flex w-5 shrink-0 justify-center text-accent">
-                      {current && <CheckIcon width={18} height={18} strokeWidth={2.4} />}
-                    </span>
-                  </Link>
+                  {/* The household lives in a cookie, not in the URL: switching is an action. */}
+                  <form action={switchHouseholdAction} onSubmit={close}>
+                    <input type="hidden" name="householdId" value={h.id} />
+                    <button
+                      type="submit"
+                      aria-current={current ? "page" : undefined}
+                      className={cx(
+                        "flex min-h-13 w-full items-center gap-3 px-3 py-2 text-left first:rounded-t-xl hover:bg-surface-muted",
+                        current && "font-semibold",
+                      )}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{h.name}</span>
+                      {h.isAdmin && <Badge tone="accent">{de.members.admin}</Badge>}
+                      <span className="flex w-5 shrink-0 justify-center text-accent">
+                        {current && <CheckIcon width={18} height={18} strokeWidth={2.4} />}
+                      </span>
+                    </button>
+                  </form>
                 </li>
               );
             })}
             <li>
               <Link
-                href={`/start?from=${currentId}`}
+                href="/start"
                 onClick={close}
                 className="flex min-h-13 items-center gap-3 rounded-b-xl px-3 py-2 font-semibold text-accent hover:bg-surface-muted"
               >

@@ -47,14 +47,15 @@ async function contextFor(householdId: unknown): Promise<Context> {
   return { householdId: id, userId: user.id, db: getDb() };
 }
 
-function refresh(householdId: string) {
-  revalidatePath(`/h/${householdId}`, "layout");
+/** Household pages have no id in their URL, so everything below the root is refreshed. */
+function refresh() {
+  revalidatePath("/", "layout");
 }
 
 async function mutateFor(householdId: unknown, fn: (ctx: Context) => Promise<unknown>, message?: string) {
   const ctx = await contextFor(householdId);
   const result = await runAction(() => fn(ctx), message);
-  refresh(ctx.householdId);
+  refresh();
   return result;
 }
 
@@ -91,7 +92,7 @@ export async function complainAction(_: ActionState, form: FormData): Promise<Ac
     complainItem(db, { userId, itemId: str(form, "itemId"), reason: str(form, "reason") }),
   );
   if (result?.error) return result;
-  redirect(str(form, "returnTo") || `/h/${str(form, "householdId")}`);
+  redirect(str(form, "returnTo") || "/");
 }
 
 /** Complaint from the home screen: no redirect, the caller shows the result in place. */
@@ -118,7 +119,7 @@ export async function handOverAction(_: ActionState, form: FormData): Promise<Ac
     }),
   );
   if (result?.error) return result;
-  redirect(str(form, "returnTo") || `/h/${str(form, "householdId")}`);
+  redirect(str(form, "returnTo") || "/");
 }
 
 /** Handover from the home screen's sheet: no redirect, the caller shows the result in place. */
@@ -146,7 +147,7 @@ export async function rejectHandoverAction(_: ActionState, form: FormData): Prom
     rejectHandover(db, { userId, handoverId: str(form, "handoverId"), reason: str(form, "reason") }),
   );
   if (result?.error) return result;
-  redirect(`/h/${str(form, "householdId")}`);
+  redirect("/");
 }
 
 // --- Comments ---------------------------------------------------------------
