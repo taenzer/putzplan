@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { IANAZone } from "luxon";
-import { firstRoundStart, ROUND_LENGTHS_WEEKS } from "@/domain/schedule";
+import { firstRoundStartOptions, localDate, ROUND_LENGTHS_WEEKS } from "@/domain/schedule";
 import type { Db, Executor } from "../db";
 import {
   accounts,
+  blocks,
   events,
   households,
   invites,
@@ -20,10 +21,23 @@ import { currentRound, scheduleOf, settingsOf } from "./rounds";
 
 const INVITE_VALIDITY_MS = 7 * 24 * 60 * 60 * 1000;
 
-export async function createHousehold(db: Db, input: { userId: string; name: string; now?: Date }): Promise<string> {
+/** Maximum length of a display name. */
+const DISPLAY_NAME_MAX = 40;
+
+/**
+ * Creates a household with the user as its admin. `displayName` (required by
+ * the start page, SPEC §4) is stored as the user's display name in the same
+ * step, so the admin never shows up without a name.
+ */
+export async function createHousehold(
+  db: Db,
+  input: { userId: string; name: string; displayName?: string; now?: Date },
+): Promise<string> {
   const name = requireText(input.name, 60);
+  const displayName = input.displayName === undefined ? undefined : requireText(input.displayName, DISPLAY_NAME_MAX);
   const now = input.now ?? new Date();
   return db.transaction(async (tx) => {
+    if (displayName) await tx.update(users).set({ name: displayName }).where(eq(users.id, input.userId));
     const [household] = await tx.insert(households).values({ name, createdAt: now }).returning();
     await tx.insert(memberships).values({ householdId: household.id, userId: input.userId, role: "admin", joinedAt: now });
     return household.id;
@@ -224,18 +238,69 @@ export async function updateSettings(
     .where(eq(households.id, input.householdId));
 }
 
-/** "Start plan": the first round begins on the next start weekday (SPEC §6.1). */
-export async function startPlan(db: Db, input: { userId: string; householdId: string; now?: Date }) {
+/**
+ * "Start plan" (SPEC §6.1). By default the first round begins on the next start
+ * weekday. To take over a plan the household already runs on paper, the admin
+ * can pick an earlier start weekday whose round is still running (`startsOn`,
+ * a date in the household time zone, see `firstRoundStartOptions`) and assign
+ * the blocks of the first round by hand. Everything after that is automatic.
+ */
+export async function startPlan(
+  db: Db,
+  input: {
+    userId: string;
+    householdId: string;
+    startsOn?: string | null;
+    /** block id → user id; blocks left out are distributed automatically. */
+    assignments?: Record<string, string> | null;
+    now?: Date;
+  },
+) {
   const now = input.now ?? new Date();
   await db.transaction(async (tx) => {
     await requireAdmin(tx, input.householdId, input.userId);
     const [household] = await tx.select().from(households).where(eq(households.id, input.householdId)).for("update");
     if (household.planStartedAt) throw new AppError("plan_already_started");
+    const options = firstRoundStartOptions(now, scheduleOf(settingsOf(household)));
+    const start = input.startsOn
+      ? options.find((option) => localDate(option, household.timezone) === input.startsOn)
+      : options.at(-1);
+    if (!start) throw new AppError("invalid_input");
+    const assignments = await checkedAssignments(tx, household.id, input.assignments);
     await tx
       .update(households)
-      .set({ planStartedAt: now, firstRoundStartsAt: firstRoundStart(now, scheduleOf(settingsOf(household))) })
+      .set({ planStartedAt: now, firstRoundStartsAt: start, firstRoundAssignments: assignments })
       .where(eq(households.id, household.id));
   });
+}
+
+/** Manual assignments must name active blocks and active members of the household. */
+async function checkedAssignments(
+  db: Executor,
+  householdId: string,
+  assignments: Record<string, string> | null | undefined,
+): Promise<Record<string, string> | null> {
+  const entries = Object.entries(assignments ?? {});
+  if (entries.length === 0) return null;
+  if (entries.some(([blockId, userId]) => typeof blockId !== "string" || typeof userId !== "string")) {
+    throw new AppError("invalid_input");
+  }
+  const blockIds = entries.map(([blockId]) => blockId);
+  const userIds = [...new Set(entries.map(([, userId]) => userId))];
+  const [blockRows, memberRows] = await Promise.all([
+    db
+      .select({ id: blocks.id })
+      .from(blocks)
+      .where(and(eq(blocks.householdId, householdId), isNull(blocks.archivedAt), inArray(blocks.id, blockIds))),
+    db
+      .select({ userId: memberships.userId })
+      .from(memberships)
+      .where(
+        and(eq(memberships.householdId, householdId), isNull(memberships.leftAt), inArray(memberships.userId, userIds)),
+      ),
+  ]);
+  if (blockRows.length !== blockIds.length || memberRows.length !== userIds.length) throw new AppError("invalid_input");
+  return Object.fromEntries(entries);
 }
 
 // ---------------------------------------------------------------------------
@@ -243,7 +308,7 @@ export async function startPlan(db: Db, input: { userId: string; householdId: st
 // ---------------------------------------------------------------------------
 
 export async function updateDisplayName(db: Db, input: { userId: string; name: string }) {
-  const name = requireText(input.name, 40);
+  const name = requireText(input.name, DISPLAY_NAME_MAX);
   await db.update(users).set({ name }).where(eq(users.id, input.userId));
 }
 

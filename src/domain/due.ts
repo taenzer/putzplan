@@ -17,12 +17,14 @@ export function isLeafDue(
 export interface DueSubtask {
   id: string;
   name: string;
+  description: string | null;
   intervalRounds: number;
 }
 
 export interface DueTask {
   id: string;
   name: string;
+  description: string | null;
   /** Interval for leaves; null for containers. */
   intervalRounds: number | null;
   /** Due subtasks; empty for leaves. */
@@ -66,13 +68,13 @@ function dueTask(
 ): DueTask | null {
   if (!isContainer(task)) {
     return isLeafDue(task.intervalRounds, lastCompleted.get(task.id), currentActiveSeq)
-      ? { id: task.id, name: task.name, intervalRounds: task.intervalRounds, subtasks: [] }
+      ? { id: task.id, name: task.name, description: task.description, intervalRounds: task.intervalRounds, subtasks: [] }
       : null;
   }
   const subtasks = task.subtasks
     .filter((s) => isLeafDue(s.intervalRounds, lastCompleted.get(s.id), currentActiveSeq))
-    .map((s) => ({ id: s.id, name: s.name, intervalRounds: s.intervalRounds }));
+    .map((s) => ({ id: s.id, name: s.name, description: s.description, intervalRounds: s.intervalRounds }));
   return subtasks.length > 0
-    ? { id: task.id, name: task.name, intervalRounds: null, subtasks }
+    ? { id: task.id, name: task.name, description: task.description, intervalRounds: null, subtasks }
     : null;
 }

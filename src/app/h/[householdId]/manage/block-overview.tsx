@@ -7,13 +7,18 @@ type OverviewTask = OverviewBlock["tasks"][number]["subtasks"][number];
 
 function TaskLine({ task, pending, container }: { task: OverviewTask; pending: boolean; container?: boolean }) {
   return (
-    <div className="flex items-baseline gap-2">
-      <span className="min-w-0 flex-1">{task.name}</span>
-      {pending && <Badge tone="warn">{de.config.pending}</Badge>}
-      {!container && (
-        <span className="shrink-0 text-xs text-muted">{de.config.intervalOption(task.intervalRounds)}</span>
+    <>
+      <div className="flex items-baseline gap-2">
+        <span className="min-w-0 flex-1">{task.name}</span>
+        {pending && <Badge tone="warn">{de.config.pending}</Badge>}
+        {!container && (
+          <span className="shrink-0 text-xs text-muted">{de.config.intervalOption(task.intervalRounds)}</span>
+        )}
+      </div>
+      {task.description && (
+        <p className="whitespace-pre-line break-words text-xs leading-snug text-muted">{task.description}</p>
       )}
-    </div>
+    </>
   );
 }
 

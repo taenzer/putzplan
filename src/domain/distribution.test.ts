@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distributeBlocks, type DistributionResult } from "./distribution";
+import { distributeBlocks, distributeWithFixed, type DistributionResult } from "./distribution";
 
 /** Simulates consecutive rounds, feeding each result back as history. */
 function simulate(
@@ -121,5 +121,34 @@ describe("distributeBlocks", () => {
     const a = simulate(5, () => ABC, () => ["x", "y", "z", "w"]);
     const b = simulate(5, () => ABC, () => ["x", "y", "z", "w"]);
     expect(a.map((r) => [...r.assignments])).toEqual(b.map((r) => [...r.assignments]));
+  });
+});
+
+describe("distributeWithFixed", () => {
+  const input = (blocks: string[]) => ({
+    activeSeq: 1,
+    members: ABC,
+    blocks,
+    lastAssigned: new Map<string, Map<string, number>>(),
+    lastExtra: new Map<string, number>(),
+  });
+
+  it("keeps the fixed assignments and distributes the rest", () => {
+    const r = distributeWithFixed(input(["b1", "b2", "b3", "b4"]), new Map([["b1", "C"], ["b2", "C"]]));
+    expect(r.assignments.get("b1")).toBe("C");
+    expect(r.assignments.get("b2")).toBe("C");
+    expect(r.assignments.size).toBe(4);
+    // Quota and extras follow the actual counts: C has 2 of 4 blocks (base 1).
+    expect(r.quota.get("C")).toBe([...r.assignments.values()].filter((m) => m === "C").length);
+    expect([...r.quota.values()].reduce((a, b) => a + b)).toBe(4);
+    expect(r.extraMembers.has("C")).toBe(true);
+  });
+
+  it("ignores blocks that are not due and members that are not active", () => {
+    const fixed = new Map([
+      ["gone", "A"],
+      ["b1", "Z"],
+    ]);
+    expect(distributeWithFixed(input(["b1", "b2", "b3"]), fixed)).toEqual(distributeBlocks(input(["b1", "b2", "b3"])));
   });
 });

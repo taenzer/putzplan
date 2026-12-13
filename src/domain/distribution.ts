@@ -92,6 +92,31 @@ export function distributeBlocks(input: DistributionInput): DistributionResult {
   return result;
 }
 
+/**
+ * Distribution with some blocks assigned by hand (the first round, when a
+ * household takes over a plan that already runs, SPEC §6.1). Fixed
+ * assignments win as long as the block is due and the member active; the
+ * remaining blocks are distributed as usual. Quota and extra slots follow the
+ * actual counts, so the rotation of extras continues from there.
+ */
+export function distributeWithFixed(
+  input: DistributionInput,
+  fixed: ReadonlyMap<string, string>,
+): DistributionResult {
+  const fixedHere = new Map(
+    [...fixed].filter(([blockId, memberId]) => input.blocks.includes(blockId) && input.members.includes(memberId)),
+  );
+  if (fixedHere.size === 0) return distributeBlocks(input);
+  const rest = distributeBlocks({ ...input, blocks: input.blocks.filter((b) => !fixedHere.has(b)) });
+
+  const assignments = new Map(input.blocks.map((b) => [b, fixedHere.get(b) ?? rest.assignments.get(b)!]));
+  const quota = new Map(input.members.map((m) => [m, 0]));
+  for (const m of assignments.values()) quota.set(m, quota.get(m)! + 1);
+  const base = Math.floor(input.blocks.length / input.members.length);
+  const extraMembers = new Set(input.members.filter((m) => quota.get(m)! > base));
+  return { assignments, extraMembers, quota };
+}
+
 function rotate<T>(items: readonly T[], by: number): T[] {
   if (items.length === 0) return [];
   const shift = ((by % items.length) + items.length) % items.length;

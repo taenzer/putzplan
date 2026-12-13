@@ -3,15 +3,20 @@
  * Archived entries are expected to be filtered out before reaching the domain.
  */
 
+/** Maximum length of the optional task description. */
+export const TASK_DESCRIPTION_MAX = 255;
+
 export interface ConfigSubtask {
   id: string;
   name: string;
+  description: string | null;
   intervalRounds: number;
 }
 
 export interface ConfigTask {
   id: string;
   name: string;
+  description: string | null;
   /** Interval of the task itself; only relevant if it has no subtasks (leaf). */
   intervalRounds: number;
   subtasks: ConfigSubtask[];

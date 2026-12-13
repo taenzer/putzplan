@@ -1,7 +1,8 @@
 import { and, asc, eq, inArray, isNull, max } from "drizzle-orm";
+import { TASK_DESCRIPTION_MAX } from "@/domain/config";
 import type { Db, Executor } from "../db";
 import { blocks, tasks } from "../db/schema";
-import { AppError, requireText } from "../errors";
+import { AppError, optionalText, requireText } from "../errors";
 import { requireAdmin } from "./access";
 
 /**
@@ -77,9 +78,17 @@ export async function moveBlock(db: Db, input: { userId: string; blockId: string
 
 export async function createTask(
   db: Db,
-  input: { userId: string; blockId: string; parentTaskId?: string | null; name: string; intervalRounds?: number },
+  input: {
+    userId: string;
+    blockId: string;
+    parentTaskId?: string | null;
+    name: string;
+    description?: string | null;
+    intervalRounds?: number;
+  },
 ) {
   const name = requireText(input.name, 80);
+  const description = optionalText(input.description, TASK_DESCRIPTION_MAX);
   const intervalRounds = requireInterval(input.intervalRounds ?? 1);
   const block = await blockOf(db, input.blockId);
   await requireAdmin(db, block.householdId, input.userId);
@@ -103,6 +112,7 @@ export async function createTask(
       blockId: block.id,
       parentTaskId: input.parentTaskId ?? null,
       name,
+      description,
       intervalRounds,
       position: (siblings[0].value ?? -1) + 1,
     })
@@ -110,15 +120,21 @@ export async function createTask(
   return task.id;
 }
 
+/** Updates a task; `description` undefined keeps it, empty or null removes it. */
 export async function updateTask(
   db: Db,
-  input: { userId: string; taskId: string; name: string; intervalRounds: number },
+  input: { userId: string; taskId: string; name: string; description?: string | null; intervalRounds: number },
 ) {
   const name = requireText(input.name, 80);
+  const description =
+    input.description === undefined ? undefined : optionalText(input.description, TASK_DESCRIPTION_MAX);
   const intervalRounds = requireInterval(input.intervalRounds);
   const { task, block } = await taskOf(db, input.taskId);
   await requireAdmin(db, block.householdId, input.userId);
-  await db.update(tasks).set({ name, intervalRounds, updatedAt: new Date() }).where(eq(tasks.id, task.id));
+  await db
+    .update(tasks)
+    .set({ name, description, intervalRounds, updatedAt: new Date() })
+    .where(eq(tasks.id, task.id));
 }
 
 export async function archiveTask(db: Db, input: { userId: string; taskId: string }) {

@@ -1,8 +1,8 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max } from "drizzle-orm";
 import type { ConfigBlock } from "@/domain/config";
 import { computeDueBlocks, type DueBlock } from "@/domain/due";
-import { distributeBlocks, type DistributionResult } from "@/domain/distribution";
-import { localDate, roundEnd, type ScheduleSettings } from "@/domain/schedule";
+import { distributeWithFixed, type DistributionResult } from "@/domain/distribution";
+import { firstRoundStart, localDate, roundEnd, type ScheduleSettings } from "@/domain/schedule";
 import type { Db, Executor } from "../db";
 import {
   blocks,
@@ -74,6 +74,8 @@ export interface PlanningState {
   lastCompleted: Map<string, number>;
   lastAssigned: Map<string, Map<string, number>>;
   lastExtra: Map<string, number>;
+  /** Blocks assigned by hand (block id → user id); only for the first active round. */
+  fixedAssignments: Map<string, string>;
 }
 
 export interface RoundPlan {
@@ -115,10 +117,11 @@ export async function loadConfig(db: Executor, householdId: string): Promise<Con
         .map((t) => ({
           id: t.id,
           name: t.name,
+          description: t.description,
           intervalRounds: t.intervalRounds,
           subtasks: own
             .filter((s) => s.parentTaskId === t.id)
-            .map((s) => ({ id: s.id, name: s.name, intervalRounds: s.intervalRounds })),
+            .map((s) => ({ id: s.id, name: s.name, description: s.description, intervalRounds: s.intervalRounds })),
         })),
     };
   });
@@ -134,6 +137,12 @@ export async function loadPlanningState(
   household: Household,
   start: Date,
 ): Promise<PlanningState> {
+  // New members join the rotation with the next round. A first round that was
+  // backdated (SPEC §6.1) still includes everyone who joined before the plan
+  // was started.
+  const first = !(await latestRound(db, household.id));
+  const joinedBy =
+    first && household.planStartedAt && household.planStartedAt > start ? household.planStartedAt : start;
   const memberRows = await db
     .select({ userId: memberships.userId })
     .from(memberships)
@@ -141,7 +150,7 @@ export async function loadPlanningState(
       and(
         eq(memberships.householdId, household.id),
         isNull(memberships.leftAt),
-        lte(memberships.joinedAt, start),
+        lte(memberships.joinedAt, joinedBy),
       ),
     )
     .orderBy(asc(memberships.joinedAt), asc(memberships.id));
@@ -195,8 +204,9 @@ export async function loadPlanningState(
     lastAssigned.get(row.blockId)!.set(row.userId, row.seq);
   }
 
+  const activeSeq = (maxActiveSeq ?? 0) + 1;
   return {
-    activeSeq: (maxActiveSeq ?? 0) + 1,
+    activeSeq,
     members,
     householdPaused,
     config: await loadConfig(db, household.id),
@@ -205,6 +215,7 @@ export async function loadPlanningState(
     ),
     lastAssigned,
     lastExtra: new Map(extraRows.filter((r) => r.seq !== null).map((r) => [r.userId, r.seq as number])),
+    fixedAssignments: new Map(activeSeq === 1 ? Object.entries(household.firstRoundAssignments ?? {}) : []),
   };
 }
 
@@ -220,14 +231,34 @@ export function planRound(state: PlanningState): RoundPlan {
     };
   }
   const due = computeDueBlocks(state.config, state.lastCompleted, state.activeSeq);
-  const distribution = distributeBlocks({
-    activeSeq: state.activeSeq,
-    members: active,
-    blocks: due.map((b) => b.id),
-    lastAssigned: state.lastAssigned,
-    lastExtra: state.lastExtra,
-  });
+  const distribution = distributeWithFixed(
+    {
+      activeSeq: state.activeSeq,
+      members: active,
+      blocks: due.map((b) => b.id),
+      lastAssigned: state.lastAssigned,
+      lastExtra: state.lastExtra,
+    },
+    state.fixedAssignments,
+  );
   return { paused: false, activeSeq: state.activeSeq, members: state.members, due, distribution };
+}
+
+/**
+ * What the app would assign in the first round if the plan started now: due
+ * blocks with their suggested member, and the members taking part. Shown when
+ * the admin starts the plan and may assign the blocks by hand (SPEC §6.1).
+ */
+export async function suggestFirstRound(db: Executor, household: Household, now = new Date()) {
+  const plan = planRound(await loadPlanningState(db, household, firstRoundStart(now, scheduleOf(settingsOf(household)))));
+  return {
+    members: plan.members.filter((m) => !m.paused).map((m) => m.userId),
+    blocks: plan.due.map((block) => ({
+      id: block.id,
+      name: block.name,
+      userId: plan.distribution?.assignments.get(block.id) ?? null,
+    })),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -290,6 +321,7 @@ async function createRound(db: Executor, household: Household, start: Date): Pro
         taskId: task.id,
         parentItemId: null,
         name: task.name,
+        description: task.description,
         position: taskIndex,
         isLeaf: task.subtasks.length === 0,
         intervalRounds: task.intervalRounds,
@@ -302,6 +334,7 @@ async function createRound(db: Executor, household: Household, start: Date): Pro
           taskId: subtask.id,
           parentItemId: itemId,
           name: subtask.name,
+          description: subtask.description,
           position: subIndex,
           isLeaf: true,
           intervalRounds: subtask.intervalRounds,

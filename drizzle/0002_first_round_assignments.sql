@@ -1,0 +1,1 @@
+ALTER TABLE "household" ADD COLUMN "first_round_assignments" jsonb;

@@ -31,6 +31,22 @@ export function firstRoundStart(now: Date, settings: ScheduleSettings): Date {
 }
 
 /**
+ * Possible starts of the very first round, in chronological order: the start
+ * weekdays whose round is already running at `now` (to take over a plan the
+ * household already runs on paper), followed by the next start weekday, which
+ * is the default (SPEC §6.1). With 1-week rounds that is last and next week.
+ */
+export function firstRoundStartOptions(now: Date, settings: ScheduleSettings): Date[] {
+  const next = local(firstRoundStart(now, settings), settings.timezone);
+  const options: Date[] = [];
+  for (let weeks = settings.roundLengthWeeks; weeks >= 1; weeks--) {
+    options.push(next.minus({ weeks }).toJSDate());
+  }
+  options.push(next.toJSDate());
+  return options;
+}
+
+/**
  * End of a round that starts at `start` with the given settings.
  *
  * Normally this is `start + length` (calendar-aware, so DST shifts are fine).
