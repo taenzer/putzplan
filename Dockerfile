@@ -43,7 +43,8 @@ ARG APP_VERSION=dev
 ENV APP_VERSION=$APP_VERSION
 LABEL org.opencontainers.image.title="Putzplan" \
       org.opencontainers.image.version=$APP_VERSION \
-      org.opencontainers.image.source="https://github.com/taenzer/putzplan"
+      org.opencontainers.image.source="https://github.com/taenzer/putzplan" \
+      com.centurylinklabs.watchtower.enable="true"
 
 USER app
 EXPOSE 3000
