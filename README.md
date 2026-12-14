@@ -140,16 +140,18 @@ putzplan.example.org {
 }
 ```
 
-### Releases with automatic updates (Drone, registry, Watchtower)
+### Releases with automatic updates (GitHub Actions, registry, Watchtower)
 
 This is the setup for our own Docker host. Nothing on the host has to be
 reachable from the internet for deployments:
 
-1. Publish a GitHub release with a version tag, e.g. `1.0.0`.
-2. Drone runs [`.drone.yml`](./.drone.yml): lint, type check and all tests
-   (including the integration tests against a Postgres service container).
-   Then it builds the image and pushes
-   `registry.der-taenzer.net/tnz/putzplan:<tag>` and `:latest`.
+1. Publish a GitHub release with a version tag, e.g. `1.0.0` (no `v`).
+2. The workflow `Deploy` ([`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml))
+   runs lint, type check and all tests (including the integration tests against
+   a Postgres service container). Then it builds the image, starts it against a
+   throwaway database (migrations, `/login`) and pushes
+   `registry.der-taenzer.net/tnz/putzplan:<tag>` and `:latest`. A pre-release
+   gets only its own tag.
 3. [Watchtower](https://github.com/nicholas-fedor/watchtower) on the Docker
    host checks the registry every 5 minutes, pulls the new `:latest` image and
    recreates the app container. Only containers with the label
@@ -158,16 +160,21 @@ reachable from the internet for deployments:
 
 The deployed version is shown at the bottom of the account page ("Konto").
 
+Renovate updates are merged automatically. Each night the workflow
+`Bot-Release` creates a patch release and deploys it when only Renovate commits
+are new since the last release; otherwise it opens an issue and the next
+release is up to you.
+
 One-time setup:
 
-- **Drone:** activate the repository and add the secrets `REGISTRY_USER` and
-  `REGISTRY_PASS`.
+- **GitHub Actions:** add the repository secrets `REGISTRY_USER` and
+  `REGISTRY_PASSWORD`.
 - **Host, registry login:** run `docker login registry.der-taenzer.net` as
   root, so Watchtower can read `/root/.docker/config.json`.
 - **Host, Watchtower:** deploy [`deploy/watchtower.compose.yml`](./deploy/watchtower.compose.yml)
   once per host (e.g. as a Portainer stack). It serves every stack on the
-  host, so other services can drop their deploy webhooks: give their
-  containers the label above and remove the webhook step from their pipelines.
+  host. The image itself carries the label above, so every container started
+  from it is updated.
 - **Host, app:** deploy [`deploy/app.compose.yml`](./deploy/app.compose.yml) as
   a stack and set its variables (Portainer: "Environment variables"; plain
   Compose: an env file passed with `--env-file`). Required are
