@@ -113,14 +113,18 @@ export async function createTask(
       parentTaskId: input.parentTaskId ?? null,
       name,
       description,
-      intervalRounds,
+      // Subtasks follow their task's interval (SPEC §5.1).
+      intervalRounds: input.parentTaskId ? 1 : intervalRounds,
       position: (siblings[0].value ?? -1) + 1,
     })
     .returning();
   return task.id;
 }
 
-/** Updates a task; `description` undefined keeps it, empty or null removes it. */
+/**
+ * Updates a task; `description` undefined keeps it, empty or null removes it.
+ * Subtasks have no interval of their own: theirs stays 1.
+ */
 export async function updateTask(
   db: Db,
   input: { userId: string; taskId: string; name: string; description?: string | null; intervalRounds: number },
@@ -133,7 +137,7 @@ export async function updateTask(
   await requireAdmin(db, block.householdId, input.userId);
   await db
     .update(tasks)
-    .set({ name, description, intervalRounds, updatedAt: new Date() })
+    .set({ name, description, intervalRounds: task.parentTaskId ? 1 : intervalRounds, updatedAt: new Date() })
     .where(eq(tasks.id, task.id));
 }
 

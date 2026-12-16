@@ -36,10 +36,10 @@ describe("computeDueBlocks", () => {
           id: "shower",
           name: "Dusche",
           description: "Mit Kalkreiniger",
-          intervalRounds: 1,
+          intervalRounds: 2,
           subtasks: [
-            { id: "tiles", name: "Fliesen", description: null, intervalRounds: 1 },
-            { id: "drain", name: "Abfluss", description: "Haare entfernen", intervalRounds: 4 },
+            { id: "tiles", name: "Fliesen", description: null },
+            { id: "drain", name: "Abfluss", description: "Haare entfernen" },
           ],
         },
       ],
@@ -55,7 +55,7 @@ describe("computeDueBlocks", () => {
   it("returns everything that was never completed", () => {
     const due = computeDueBlocks(blocks, new Map(), 1);
     expect(due.map((b) => b.id)).toEqual(["bath", "windows"]);
-    expect(due[0].tasks[1]).toMatchObject({ id: "shower", intervalRounds: null });
+    expect(due[0].tasks[1]).toMatchObject({ id: "shower", intervalRounds: 2 });
     expect(due[0].tasks[1].subtasks.map((s) => s.id)).toEqual(["tiles", "drain"]);
   });
 
@@ -69,13 +69,14 @@ describe("computeDueBlocks", () => {
     const last = new Map([
       ["sink", 1],
       ["tiles", 1],
-      ["drain", 1],
       ["win", 1],
     ]);
     const due = computeDueBlocks(blocks, last, 2);
     expect(due.map((b) => b.id)).toEqual(["bath"]);
     expect(due[0].tasks.map((t) => t.id)).toEqual(["sink", "shower"]);
-    expect(due[0].tasks[1].subtasks.map((s) => s.id)).toEqual(["tiles"]);
+    // The drain was never done, so it stays due; the tiles wait for the task's interval.
+    expect(due[0].tasks[1].subtasks.map((s) => s.id)).toEqual(["drain"]);
+    expect(computeDueBlocks(blocks, last, 3)[0].tasks[1].subtasks.map((s) => s.id)).toEqual(["tiles", "drain"]);
 
     const round4 = computeDueBlocks(blocks, last, 4);
     expect(round4.map((b) => b.id)).toEqual(["bath", "windows"]);
@@ -88,5 +89,14 @@ describe("computeDueBlocks", () => {
     ]);
     const due = computeDueBlocks(blocks, last, 2);
     expect(due[0].tasks.map((t) => t.id)).toEqual(["sink"]);
+  });
+
+  it("lets subtasks follow their task's interval, each from its own last completion", () => {
+    const last = new Map([
+      ["tiles", 2],
+      ["drain", 1],
+    ]);
+    expect(computeDueBlocks(blocks, last, 3)[0].tasks[1].subtasks.map((s) => s.id)).toEqual(["drain"]);
+    expect(computeDueBlocks(blocks, last, 4)[0].tasks[1].subtasks.map((s) => s.id)).toEqual(["tiles", "drain"]);
   });
 });

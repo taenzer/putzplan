@@ -137,4 +137,26 @@ describe.skipIf(!hasTestDb)("moving blocks and tasks (integration)", () => {
       updateTask(db, { userId: admin, taskId: drain, name: "Abfluss", description: "x".repeat(256), intervalRounds: 1 }),
     ).rejects.toMatchObject({ code: "invalid_input" });
   });
+
+  it("keeps intervals on tasks: subtasks follow their task", async () => {
+    const bath = await createBlock(db, { userId: admin, householdId: household, name: "Bad" });
+    const shower = await createTask(db, { userId: admin, blockId: bath, name: "Dusche", intervalRounds: 2 });
+    const drain = await createTask(db, {
+      userId: admin,
+      blockId: bath,
+      parentTaskId: shower,
+      name: "Abfluss",
+      intervalRounds: 4,
+    });
+    const intervals = async () =>
+      (await loadConfigForEditor(db, household))[0].tasks.flatMap((t) => [
+        t.intervalRounds,
+        ...t.subtasks.map((s) => s.intervalRounds),
+      ]);
+    expect(await intervals()).toEqual([2, 1]);
+
+    await updateTask(db, { userId: admin, taskId: drain, name: "Abfluss", intervalRounds: 3 });
+    await updateTask(db, { userId: admin, taskId: shower, name: "Dusche", intervalRounds: 4 });
+    expect(await intervals()).toEqual([4, 1]);
+  });
 });

@@ -18,15 +18,14 @@ export interface DueSubtask {
   id: string;
   name: string;
   description: string | null;
-  intervalRounds: number;
 }
 
 export interface DueTask {
   id: string;
   name: string;
   description: string | null;
-  /** Interval for leaves; null for containers. */
-  intervalRounds: number | null;
+  /** Interval of the task; its subtasks follow it. */
+  intervalRounds: number;
   /** Due subtasks; empty for leaves. */
   subtasks: DueSubtask[];
 }
@@ -39,8 +38,10 @@ export interface DueBlock {
 
 /**
  * Reduces the configuration to the parts that are due in the round with
- * `currentActiveSeq`. Containers are due if at least one subtask is due,
- * blocks if at least one task is due. Blocks without due tasks are dropped.
+ * `currentActiveSeq`. Subtasks follow their task's interval, but each one
+ * counts from its own last completion (SPEC §7). Containers are due if at
+ * least one subtask is due, blocks if at least one task is due. Blocks
+ * without due tasks are dropped.
  *
  * @param lastCompleted task id → active seq of the round it was last completed in
  */
@@ -72,9 +73,9 @@ function dueTask(
       : null;
   }
   const subtasks = task.subtasks
-    .filter((s) => isLeafDue(s.intervalRounds, lastCompleted.get(s.id), currentActiveSeq))
-    .map((s) => ({ id: s.id, name: s.name, description: s.description, intervalRounds: s.intervalRounds }));
+    .filter((s) => isLeafDue(task.intervalRounds, lastCompleted.get(s.id), currentActiveSeq))
+    .map((s) => ({ id: s.id, name: s.name, description: s.description }));
   return subtasks.length > 0
-    ? { id: task.id, name: task.name, description: task.description, intervalRounds: null, subtasks }
+    ? { id: task.id, name: task.name, description: task.description, intervalRounds: task.intervalRounds, subtasks }
     : null;
 }
