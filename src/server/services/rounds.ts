@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, max } from "drizzle-orm";
 import type { ConfigBlock } from "@/domain/config";
 import {
   attendanceOf,
@@ -147,13 +147,15 @@ export async function loadPauses(db: Executor, householdId: string, fromDay: str
 /**
  * The rotation's memory: all non-paused rounds so far count as history. For
  * the plan page this includes the current round as if it closed with its
- * current state.
+ * current state. With `activeSeq`, only the rounds before that one count, to
+ * re-plan a round that is already running.
  */
-async function loadPlanHistory(db: Executor, household: Household): Promise<PlanHistory> {
+export async function loadPlanHistory(db: Executor, household: Household, activeSeq?: number): Promise<PlanHistory> {
   const [{ value: maxActiveSeq }] = await db
     .select({ value: max(rounds.activeSeq) })
     .from(rounds)
     .where(eq(rounds.householdId, household.id));
+  const upTo = activeSeq ?? (maxActiveSeq ?? 0) + 1;
 
   const completedRows = await db
     .select({ taskId: roundItems.taskId, seq: max(rounds.activeSeq) })
@@ -162,7 +164,7 @@ async function loadPlanHistory(db: Executor, household: Household): Promise<Plan
     .where(
       and(
         eq(rounds.householdId, household.id),
-        isNotNull(rounds.activeSeq),
+        lt(rounds.activeSeq, upTo),
         // Top-level items only: a task with subtasks counts as completed once
         // all of them are done (SPEC §7).
         isNull(roundItems.parentItemId),
@@ -175,14 +177,20 @@ async function loadPlanHistory(db: Executor, household: Household): Promise<Plan
     .select({ blockId: roundBlocks.blockId, userId: roundBlocks.assignedUserId, seq: max(rounds.activeSeq) })
     .from(roundBlocks)
     .innerJoin(rounds, eq(rounds.id, roundBlocks.roundId))
-    .where(and(eq(rounds.householdId, household.id), isNotNull(roundBlocks.assignedUserId)))
+    .where(
+      and(
+        eq(rounds.householdId, household.id),
+        lt(rounds.activeSeq, upTo),
+        isNotNull(roundBlocks.assignedUserId),
+      ),
+    )
     .groupBy(roundBlocks.blockId, roundBlocks.assignedUserId);
 
   const extraRows = await db
     .select({ userId: roundMembers.userId, seq: max(rounds.activeSeq) })
     .from(roundMembers)
     .innerJoin(rounds, eq(rounds.id, roundMembers.roundId))
-    .where(and(eq(rounds.householdId, household.id), eq(roundMembers.gotExtra, true)))
+    .where(and(eq(rounds.householdId, household.id), lt(rounds.activeSeq, upTo), eq(roundMembers.gotExtra, true)))
     .groupBy(roundMembers.userId);
 
   const lastAssigned = new Map<string, Map<string, number>>();
@@ -192,16 +200,15 @@ async function loadPlanHistory(db: Executor, household: Household): Promise<Plan
     lastAssigned.get(row.blockId)!.set(row.userId, row.seq);
   }
 
-  const activeSeq = (maxActiveSeq ?? 0) + 1;
   return {
-    activeSeq,
+    activeSeq: upTo,
     config: await loadConfig(db, household.id),
     lastCompleted: new Map(
       completedRows.filter((r) => r.seq !== null).map((r) => [r.taskId, r.seq as number]),
     ),
     lastAssigned,
     lastExtra: new Map(extraRows.filter((r) => r.seq !== null).map((r) => [r.userId, r.seq as number])),
-    fixedAssignments: new Map(activeSeq === 1 ? Object.entries(household.firstRoundAssignments ?? {}) : []),
+    fixedAssignments: new Map(upTo === 1 ? Object.entries(household.firstRoundAssignments ?? {}) : []),
   };
 }
 

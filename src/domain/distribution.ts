@@ -117,6 +117,32 @@ export function distributeWithFixed(
   return { assignments, extraMembers, quota };
 }
 
+/**
+ * Assigns blocks that join a running round (configuration applied right away,
+ * SPEC §5.3) without touching existing assignments: each block goes to the
+ * member with the fewest blocks in the round so far, then to whoever has gone
+ * longest without the block, then by the rotated join order.
+ *
+ * @param current memberId → number of blocks the member already has this round
+ */
+export function assignAddedBlocks(
+  input: Omit<DistributionInput, "lastExtra">,
+  current: ReadonlyMap<string, number>,
+): Map<string, string> {
+  const assignments = new Map<string, string>();
+  if (input.members.length === 0) return assignments;
+  const tieOrder = rotate(input.members, input.activeSeq);
+  const count = new Map(tieOrder.map((m) => [m, current.get(m) ?? 0]));
+  for (const blockId of input.blocks) {
+    const history = input.lastAssigned.get(blockId);
+    const last = (m: string) => history?.get(m) ?? -Infinity;
+    const [member] = [...tieOrder].sort((a, b) => count.get(a)! - count.get(b)! || last(a) - last(b));
+    assignments.set(blockId, member);
+    count.set(member, count.get(member)! + 1);
+  }
+  return assignments;
+}
+
 function rotate<T>(items: readonly T[], by: number): T[] {
   if (items.length === 0) return [];
   const shift = ((by % items.length) + items.length) % items.length;

@@ -1,0 +1,1 @@
+ALTER TABLE "round" ADD COLUMN "config_applied_at" timestamp with time zone;

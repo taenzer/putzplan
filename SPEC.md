@@ -97,7 +97,13 @@ Household
 
 ### 5.3 Changes take effect from the next round
 
-- The admin edits a **draft** at any time. When each round starts, the draft is applied and written into the round as a **frozen snapshot**. Configuration never changes the current round.
+- The admin edits a **draft** at any time. When each round starts, the draft is applied and written into the round as a **frozen snapshot**. Configuration does not change the current round on its own.
+- **Apply now** (admin): while a round runs and blocks or tasks have pending changes, the admin can apply them to the running round right away ("Jetzt übernehmen" on the manage page, after a confirmation). The round is re-planned with the draft, as if it had started with it:
+  - Blocks and items that stay keep their assignment, responsible person and progress; names, descriptions, intervals and order follow the draft.
+  - New tasks join their block with its current holder; new subtasks get their task's responsible person.
+  - Items that are no longer due (deleted, or not due under a changed interval) leave the round if they are open; checked-off ones stay, so the recap keeps them. A block left without items leaves the round. A task that changes between leaf and container starts open again.
+  - Blocks new to the round are assigned by the app: to the active member with the fewest blocks in the round, then to whoever has gone longest without the block. Existing assignments are not touched.
+  - Household settings are not part of it; they keep taking effect from the next round. The other members get a notification.
 - Pending changes are visibly marked ("from Mon 14 Dec").
 - All members see the **upcoming rounds, expected**, on the plan page (§15): who gets which block, round by round. "Expected", because due-ness depends on what still gets done in the current round; later rounds assume every round before them is completed in full.
 - Exceptions (take effect immediately, as they are not task configuration): inviting/removing members, transferring the admin role, entering pauses (which themselves only affect future rounds).
@@ -199,7 +205,8 @@ MVP: **in-app only**: unread notifications with a count at the top of the home s
 - a received handover,
 - a rejection of one's own handover,
 - a complaint on a leaf one is responsible for or checked off,
-- the start of a new round (new assignment).
+- the start of a new round (new assignment),
+- the admin applying changes to the running round right away (§5.3).
 
 No push, no emails (except the magic-link login).
 
@@ -252,7 +259,9 @@ task(id, block_id, parent_task_id?, name, description?, position,
 pause(household_id, user_id?, from_date, to_date, created_by)   – user_id null = whole household;
                                                                   UI selects rounds, stored as date range
 round(id, household_id, seq, active_seq?, starts_at, ends_at,
-      status[active|closed|paused], settings_snapshot)          – active_seq counts non-paused rounds only
+      status[active|closed|paused], settings_snapshot,
+      config_applied_at?)                                       – active_seq counts non-paused rounds only;
+                                                                  config_applied_at: last "apply now" (§5.3)
 round_block(id, round_id, block_id, name, position,
             assigned_user_id)                                   – original assignment (basis of rotation)
 round_item(id, round_block_id, task_id, parent_item_id?, name, description?,
