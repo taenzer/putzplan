@@ -116,10 +116,7 @@ function afterRound(state: PlanHistory, plan: RoundPlan): PlanHistory {
   const seq = state.activeSeq;
   const lastCompleted = new Map(state.lastCompleted);
   for (const block of plan.due) {
-    for (const task of block.tasks) {
-      if (task.subtasks.length === 0) lastCompleted.set(task.id, seq);
-      for (const subtask of task.subtasks) lastCompleted.set(subtask.id, seq);
-    }
+    for (const task of block.tasks) lastCompleted.set(task.id, seq);
   }
   const lastAssigned = new Map<string, ReadonlyMap<string, number>>(state.lastAssigned);
   for (const [blockId, userId] of plan.distribution?.assignments ?? []) {

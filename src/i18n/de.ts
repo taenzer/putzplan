@@ -350,7 +350,6 @@ export const de = {
     renameSubtask: "Unteraufgabe umbenennen",
     taskIn: (block: string) => `Aufgabe in „${block}“`,
     repeat: "Wiederholen",
-    repeatLikeTask: (interval: string) => `wie Aufgabe: ${interval}`,
     intervalOption: (n: number) => (n === 1 ? "jede Runde" : `alle ${n} Runden`),
     intervalLong: (n: number) => (n === 1 ? "Jede Runde" : `Alle ${n} Runden`),
     intervalChip: (n: number) => (n === 1 ? "Jede Runde" : `Alle ${n}`),

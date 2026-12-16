@@ -163,7 +163,9 @@ async function loadPlanHistory(db: Executor, household: Household): Promise<Plan
       and(
         eq(rounds.householdId, household.id),
         isNotNull(rounds.activeSeq),
-        eq(roundItems.isLeaf, true),
+        // Top-level items only: a task with subtasks counts as completed once
+        // all of them are done (SPEC §7).
+        isNull(roundItems.parentItemId),
         isNotNull(roundItems.completedAt),
       ),
     )

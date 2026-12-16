@@ -1,27 +1,27 @@
 import { describe, expect, it } from "vitest";
 import type { ConfigBlock } from "./config";
-import { computeDueBlocks, isLeafDue } from "./due";
+import { computeDueBlocks, isTaskDue } from "./due";
 
-describe("isLeafDue", () => {
+describe("isTaskDue", () => {
   it("is due when never completed", () => {
-    expect(isLeafDue(3, undefined, 1)).toBe(true);
+    expect(isTaskDue(3, undefined, 1)).toBe(true);
   });
 
   it("counts rounds since the last completion", () => {
-    expect(isLeafDue(1, 4, 5)).toBe(true);
-    expect(isLeafDue(3, 4, 5)).toBe(false);
-    expect(isLeafDue(3, 4, 6)).toBe(false);
-    expect(isLeafDue(3, 4, 7)).toBe(true);
+    expect(isTaskDue(1, 4, 5)).toBe(true);
+    expect(isTaskDue(3, 4, 5)).toBe(false);
+    expect(isTaskDue(3, 4, 6)).toBe(false);
+    expect(isTaskDue(3, 4, 7)).toBe(true);
   });
 
   it("stays due while it is not completed", () => {
     // completed in round 1, due in round 4, expired → still due in 5, 6, …
-    expect(isLeafDue(3, 1, 5)).toBe(true);
-    expect(isLeafDue(3, 1, 9)).toBe(true);
+    expect(isTaskDue(3, 1, 5)).toBe(true);
+    expect(isTaskDue(3, 1, 9)).toBe(true);
   });
 
   it("treats intervals below 1 as 1", () => {
-    expect(isLeafDue(0, 4, 5)).toBe(true);
+    expect(isTaskDue(0, 4, 5)).toBe(true);
   });
 });
 
@@ -65,38 +65,30 @@ describe("computeDueBlocks", () => {
     expect(due[0].tasks[1].subtasks.map((s) => s.description)).toEqual([null, "Haare entfernen"]);
   });
 
-  it("drops subtasks, containers and blocks that are not due", () => {
+  it("drops tasks and blocks that are not due", () => {
     const last = new Map([
       ["sink", 1],
-      ["tiles", 1],
+      ["shower", 1],
       ["win", 1],
     ]);
     const due = computeDueBlocks(blocks, last, 2);
     expect(due.map((b) => b.id)).toEqual(["bath"]);
-    expect(due[0].tasks.map((t) => t.id)).toEqual(["sink", "shower"]);
-    // The drain was never done, so it stays due; the tiles wait for the task's interval.
-    expect(due[0].tasks[1].subtasks.map((s) => s.id)).toEqual(["drain"]);
-    expect(computeDueBlocks(blocks, last, 3)[0].tasks[1].subtasks.map((s) => s.id)).toEqual(["tiles", "drain"]);
-
-    const round4 = computeDueBlocks(blocks, last, 4);
-    expect(round4.map((b) => b.id)).toEqual(["bath", "windows"]);
-  });
-
-  it("drops a container when none of its subtasks is due", () => {
-    const last = new Map([
-      ["tiles", 2],
-      ["drain", 1],
-    ]);
-    const due = computeDueBlocks(blocks, last, 2);
     expect(due[0].tasks.map((t) => t.id)).toEqual(["sink"]);
+
+    const round3 = computeDueBlocks(blocks, last, 3);
+    expect(round3[0].tasks.map((t) => t.id)).toEqual(["sink", "shower"]);
+    expect(round3.map((b) => b.id)).toEqual(["bath"]);
+    expect(computeDueBlocks(blocks, last, 4).map((b) => b.id)).toEqual(["bath", "windows"]);
   });
 
-  it("lets subtasks follow their task's interval, each from its own last completion", () => {
-    const last = new Map([
-      ["tiles", 2],
-      ["drain", 1],
-    ]);
-    expect(computeDueBlocks(blocks, last, 3)[0].tasks[1].subtasks.map((s) => s.id)).toEqual(["drain"]);
-    expect(computeDueBlocks(blocks, last, 4)[0].tasks[1].subtasks.map((s) => s.id)).toEqual(["tiles", "drain"]);
+  it("treats a task and its subtasks as one: all subtasks come back until the task was completed", () => {
+    // Subtask completions alone do not count; only the task's completion
+    // (all subtasks done in the same round) starts its interval.
+    const partly = computeDueBlocks(blocks, new Map([["tiles", 1]]), 2);
+    expect(partly[0].tasks[1].subtasks.map((s) => s.id)).toEqual(["tiles", "drain"]);
+
+    const done = new Map([["shower", 1]]);
+    expect(computeDueBlocks(blocks, done, 2)[0].tasks.map((t) => t.id)).toEqual(["sink"]);
+    expect(computeDueBlocks(blocks, done, 3)[0].tasks[1].subtasks.map((s) => s.id)).toEqual(["tiles", "drain"]);
   });
 });

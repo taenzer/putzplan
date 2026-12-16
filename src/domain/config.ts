@@ -27,7 +27,3 @@ export interface ConfigBlock {
   name: string;
   tasks: ConfigTask[];
 }
-
-export function isContainer(task: ConfigTask): boolean {
-  return task.subtasks.length > 0;
-}

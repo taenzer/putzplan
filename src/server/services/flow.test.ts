@@ -286,6 +286,21 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
     expect((await itemsOf(r4.id)).map((i) => i.name)).toContain("Fenster putzen");
   });
 
+  it("repeats a task with all of its subtasks if one of them stayed open", async () => {
+    const r1 = await advanceTo(R1);
+    await completeAll(r1.id, R1, ["Abfluss"]);
+    const r2 = await advanceTo(R2);
+    const r2Items = (await itemsOf(r2.id)).map((i) => i.name);
+    expect(r2Items).toEqual(expect.arrayContaining(["Dusche", "Fliesen", "Abfluss"]));
+
+    await completeAll(r2.id, R2);
+    const r3 = await advanceTo(R3);
+    expect((await itemsOf(r3.id)).map((i) => i.name)).not.toContain("Dusche"); // every 2 rounds
+    await completeAll(r3.id, R3);
+    const r4 = await advanceTo(R4);
+    expect((await itemsOf(r4.id)).map((i) => i.name)).toEqual(expect.arrayContaining(["Dusche", "Fliesen", "Abfluss"]));
+  });
+
   it("catches up several rounds at once", async () => {
     await advanceRounds(db, household, R4);
     const all = await db.select().from(rounds).where(eq(rounds.householdId, household));

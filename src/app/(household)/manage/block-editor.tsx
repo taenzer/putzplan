@@ -744,14 +744,11 @@ function SectionLabel({ children }: { children: ReactNode }) {
   return <h3 className="mb-2 mt-5 text-xs font-bold uppercase tracking-wide text-muted">{children}</h3>;
 }
 
-function SettingIcon({ children, muted }: { children: ReactNode; muted?: boolean }) {
+function SettingIcon({ children }: { children: ReactNode }) {
   return (
     <span
       aria-hidden
-      className={cx(
-        "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
-        muted ? "bg-surface-muted text-muted" : "bg-accent-soft text-accent-strong",
-      )}
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-strong"
     >
       {children}
     </span>
@@ -918,24 +915,12 @@ function ItemSheet({ located, api }: { located: Located; api: Api }) {
 
       <DescriptionField value={task.description} onSave={(description) => api.updateTask(task, { description })} />
 
-      <div className="mt-4 rounded-xl border border-border">
-        {parent ? (
-          <div className="flex min-h-13 items-center gap-3 px-3">
-            <SettingIcon muted>
-              <RepeatIcon width={16} height={16} strokeWidth={2.2} />
-            </SettingIcon>
-            <span className="flex-1">{de.config.repeat}</span>
-            <span className="text-sm text-muted">
-              {de.config.repeatLikeTask(de.config.intervalOption(parent.intervalRounds))}
-            </span>
-          </div>
-        ) : (
-          <RepeatSetting value={task.intervalRounds} onChange={(n) => api.updateTask(task, { intervalRounds: n })} />
-        )}
-      </div>
-
       {!parent && (
         <>
+          <div className="mt-4 rounded-xl border border-border">
+            <RepeatSetting value={task.intervalRounds} onChange={(n) => api.updateTask(task, { intervalRounds: n })} />
+          </div>
+
           <SectionLabel>{de.config.subtasks}</SectionLabel>
           <div className="rounded-xl border border-border">
             <div data-sortable-list={`subs:${task.id}`}>
