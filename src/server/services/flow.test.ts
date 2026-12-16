@@ -52,9 +52,9 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
     await createTask(db, { userId: A, blockId: kitchen, name: "Spülen" });
     await createTask(db, { userId: A, blockId: kitchen, name: "Herd" });
     const bath = await createBlock(db, { userId: A, householdId: household, name: "Bad" });
-    const shower = await createTask(db, { userId: A, blockId: bath, name: "Dusche" });
+    const shower = await createTask(db, { userId: A, blockId: bath, name: "Dusche", intervalRounds: 2 });
     await createTask(db, { userId: A, blockId: bath, parentTaskId: shower, name: "Fliesen" });
-    await createTask(db, { userId: A, blockId: bath, parentTaskId: shower, name: "Abfluss", intervalRounds: 4 });
+    await createTask(db, { userId: A, blockId: bath, parentTaskId: shower, name: "Abfluss" });
     await createTask(db, { userId: A, blockId: bath, name: "Waschbecken" });
     const hall = await createBlock(db, { userId: A, householdId: household, name: "Flur" });
     await createTask(db, { userId: A, blockId: hall, name: "Saugen" });
@@ -268,7 +268,8 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
     expect(r2Blocks.sort()).toEqual(["Bad", "Flur", "Küche"]); // windows not due
     const r2Items = (await itemsOf(r2.id)).map((i) => i.name);
     expect(r2Items).toContain("Herd"); // stays due until done
-    expect(r2Items).not.toContain("Abfluss"); // interval 4
+    expect(r2Items).not.toContain("Abfluss"); // follows "Dusche" (every 2 rounds)
+    expect(r2Items).not.toContain("Dusche");
     expect((await block(r2.id, "Küche")).assignedUserId).not.toBe(kitchenHolder1);
 
     // Recap of round 1.
@@ -283,6 +284,21 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
     await completeAll(r3.id, R3);
     const r4 = await advanceTo(R4);
     expect((await itemsOf(r4.id)).map((i) => i.name)).toContain("Fenster putzen");
+  });
+
+  it("repeats a task with all of its subtasks if one of them stayed open", async () => {
+    const r1 = await advanceTo(R1);
+    await completeAll(r1.id, R1, ["Abfluss"]);
+    const r2 = await advanceTo(R2);
+    const r2Items = (await itemsOf(r2.id)).map((i) => i.name);
+    expect(r2Items).toEqual(expect.arrayContaining(["Dusche", "Fliesen", "Abfluss"]));
+
+    await completeAll(r2.id, R2);
+    const r3 = await advanceTo(R3);
+    expect((await itemsOf(r3.id)).map((i) => i.name)).not.toContain("Dusche"); // every 2 rounds
+    await completeAll(r3.id, R3);
+    const r4 = await advanceTo(R4);
+    expect((await itemsOf(r4.id)).map((i) => i.name)).toEqual(expect.arrayContaining(["Dusche", "Fliesen", "Abfluss"]));
   });
 
   it("catches up several rounds at once", async () => {

@@ -108,7 +108,7 @@ export async function loadConfig(db: Executor, householdId: string): Promise<Con
           intervalRounds: t.intervalRounds,
           subtasks: own
             .filter((s) => s.parentTaskId === t.id)
-            .map((s) => ({ id: s.id, name: s.name, description: s.description, intervalRounds: s.intervalRounds })),
+            .map((s) => ({ id: s.id, name: s.name, description: s.description })),
         })),
     };
   });
@@ -163,7 +163,9 @@ async function loadPlanHistory(db: Executor, household: Household): Promise<Plan
       and(
         eq(rounds.householdId, household.id),
         isNotNull(rounds.activeSeq),
-        eq(roundItems.isLeaf, true),
+        // Top-level items only: a task with subtasks counts as completed once
+        // all of them are done (SPEC §7).
+        isNull(roundItems.parentItemId),
         isNotNull(roundItems.completedAt),
       ),
     )
@@ -355,7 +357,8 @@ async function createRound(db: Executor, household: Household, start: Date): Pro
           description: subtask.description,
           position: subIndex,
           isLeaf: true,
-          intervalRounds: subtask.intervalRounds,
+          // Subtasks follow their task's interval, shown on the task.
+          intervalRounds: null,
           responsibleId: assignee,
         });
       });

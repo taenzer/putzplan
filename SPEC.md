@@ -25,9 +25,9 @@ The English term is used in code and docs, the German term is the UI label.
 | **Block** | Block | Group of tasks (e.g. "Bathroom"). Assigned to one person as a whole. |
 | **Task** | Aufgabe | Item of a block. May have subtasks (exactly one level). |
 | **Subtask** | Unteraufgabe | Item of a task. |
-| **Leaf** | – | Task without subtasks, or a subtask. Only leaves are checked off and have an interval. |
-| **Container** | – | Task with subtasks. Not checked off itself; complete when all its due subtasks are done. |
-| **Interval** | Intervall | "Every k rounds", leaves only, default 1. |
+| **Leaf** | – | Task without subtasks, or a subtask. Only leaves are checked off. |
+| **Container** | – | Task with subtasks. Not checked off itself; complete when all its subtasks are done. Due and repeated as one unit with them. |
+| **Interval** | Intervall | "Every k rounds", set on tasks only (default 1); subtasks follow their task. |
 | **Responsible** | verantwortlich | Person who owns an item in the current round (via assignment or handover). |
 | **Help out** | Mithelfen | Checking off someone else's item directly. Shows up in the recap as a takeover. |
 | **Handover** | Übergabe | Actively passing responsibility for an item to another person (with a reason). |
@@ -82,7 +82,7 @@ Household
 
 - New households start **empty** (no templates).
 - Every task and subtask can have an optional short **description** („Beschreibung“, max. 255 characters), e.g. what to use or what to watch out for. It is shown below the item's name in the round, and like everything else in the configuration it takes effect from the next round (§5.3).
-- Every leaf has an **interval** "every k rounds" (k ≥ 1, default 1). Containers have no interval of their own.
+- Every task has an **interval** "every k rounds" (k ≥ 1, default 1), whether it has subtasks or not. Subtasks have no interval of their own: they are due together with their task (§7). Blocks have no interval.
 - Deleting blocks/tasks = **archiving**; history is preserved.
 
 ### 5.2 Household settings
@@ -128,9 +128,9 @@ Household
 
 ## 7. Due-ness
 
-- A **leaf** is due in a round if at least k (non-paused) rounds have passed since its **last completion**, or if it has **never** been completed.
-- If a due leaf expires, it stays due until it is done. The rhythm counts **from the last actual completion**.
-- A **container** is due if at least one of its subtasks is due.
+- A **task** is due in a round if at least k (non-paused) rounds have passed since its **last completion**, or if it has **never** been completed.
+- A task and its subtasks are **one unit**: a container counts as completed only in a round in which **all** its subtasks were done, and a due container comes with **all** of its subtasks.
+- If a due task expires (for a container: any subtask stays open), the whole task stays due until it is done. The rhythm counts **from the last actual completion**.
 - A **block** is due if at least one of its tasks is due. Only due blocks are distributed.
 - Within a round, a block contains only its due items.
 
@@ -219,7 +219,7 @@ No push, no emails (except the magic-link login).
 - **URLs carry no household id** (`/`, `/plan`, `/manage`, …): the app shows the **active household**, kept in a cookie and set by the switcher (and on creating or joining a household); without a valid one, the user's first household. Old links of the form `/h/<id>/…` make that household active and continue at the same page.
 - **Plan page** ("Plan"): who does what when, as a grid: one row per round, one column per member (the viewer first, as "Du", marked only in the column head – initial in a filled accent circle, name in the accent; green blocks mean "done" only). The column heads form a row of their own in the style of the date tiles ("von" / "bis" over the dates, initial and name over each member) and stay fixed at the top; the page has no visible title above them. Each row starts with two small calendar tiles for the round's first and last day (day of month over the short month, e.g. "21 Dez" and "27 Dez"; filled in the accent for the running round, hatched when the round is paused, muted when it is over); a thin separator with the month name marks where the start month changes. The page opens with the running round as it stands (blocks with their current holder) as the **top row**. **Scrolling down** shows upcoming rounds as expected, loaded lazily 8 at a time as the end comes near (the first 12 come with the page, at most 52 are planned ahead). Scrolling up stops at the running round: **past rounds** take a deliberate pull beyond the top, like pull-to-refresh ("Ziehen für frühere Runden" → "Loslassen …"; on desktop a fresh wheel or trackpad scroll up at the top – the momentum of scrolling up to the running round does not count; keyboard users get a button on focus). The browser's own pull-to-refresh is off on the page while this is possible. Once pulled, past rounds load 8 at a time while scrolling further up, back to the first round. A cell shows the member's blocks, "frei", or "Pause" on a hatched background. In past rounds each block shows **what got done**: a check when complete, otherwise done/total (amber; red when nothing was done). Blocks held by no current member (orphaned, or a former member's in past rounds) get a column "Andere"; a round that does not take place (household pause, or everyone paused) is one hatched box across all member columns ("Pause · ganzer Haushalt" / "alle pausiert"). Tapping a cell opens a bottom sheet with that member's blocks and (due) tasks and subtasks in that round, ticked off as they were done in past and running rounds; in an upcoming round it also holds the **pause switch** (one's own cell; the admin's every cell). Tapping a round's date tile (admin) or its pause box opens the round's pause sheet: the switch for the whole round (admin only) and the members' pause switches (one's own; the admin's all). Changes apply immediately and recompute the upcoming rounds.
 - **Manage page** ("Haushalt verwalten"): one central place with tabs for the configuration (blocks & tasks), members & invitation, and the household settings. Every member sees it read-only (§3); only the admin gets the editors, the invite link, the member actions and the "start plan" step while the plan has not started.
-- **Block editor** (admin): blocks are cards listing their tasks, without any settings in the list. Tapping a task opens a bottom sheet with its name, description, interval ("Wiederholen", collapsed by default) and subtasks; a subtask opens in the same sheet with a way back. Press-and-hold and drag (mouse: just drag) reorders blocks, tasks and subtasks; swiping left deletes after a confirmation; a pencil next to a title toggles renaming; a floating + button opens a small menu to create a block or a task. Keyboard: Alt+↑/↓ moves the focused row, Delete deletes it.
+- **Block editor** (admin): blocks are cards listing their tasks, without any settings in the list. Tapping a task opens a bottom sheet with its name, description, interval ("Wiederholen", collapsed by default) and subtasks; a subtask opens in the same sheet with a way back (name and description only). Press-and-hold and drag (mouse: just drag) reorders blocks, tasks and subtasks; swiping left deletes after a confirmation; a pencil next to a title toggles renaming; a floating + button opens a small menu to create a block or a task. Keyboard: Alt+↑/↓ moves the focused row, Delete deletes it.
 
 ## 16. Technology & operations
 
@@ -247,7 +247,7 @@ invite(household_id, token, expires_at, created_by, revoked_at)
 
 block(id, household_id, name, position, archived_at)            – draft
 task(id, block_id, parent_task_id?, name, description?, position,
-     interval_rounds?, archived_at)                             – draft; interval on leaves only
+     interval_rounds?, archived_at)                             – draft; interval on tasks only, subtasks follow
 
 pause(household_id, user_id?, from_date, to_date, created_by)   – user_id null = whole household;
                                                                   UI selects rounds, stored as date range
@@ -288,7 +288,7 @@ Important for later statistics: all events are logged completely and immutably; 
 
 These points were not asked individually but were fixed while writing the spec, consistent with the decisions:
 
-1. A new leaf is due immediately in the first round after it takes effect ("never completed").
+1. A new task is due immediately in the first round after it takes effect ("never completed"). A new subtask comes along the next time its task is due.
 2. Recap completion rate = completed / responsible leaves at round end, regardless of who completed them. Helping out is counted separately.
 3. A rejection only returns the still-open items of the handover that are still with the recipient.
 4. Complaints exist only for leaves and only for other people's check-offs (own → undo).
@@ -307,12 +307,12 @@ These points were not asked individually but were fixed while writing the spec, 
 |---|---|---|
 | 1 | Round cadence | Fixed length per household (1/2/4 weeks, default 1), fixed start weekday 00:00 (default Monday), automatic |
 | 2 | Distribution | Automatic round-robin |
-| 3 | Frequency | Interval per task ("every k rounds"); a block is only distributed if something in it is due |
+| 3 | Frequency | Interval per task ("every k rounds"), subtasks follow their task; a block is only distributed if something in it is due |
 | 4 | Fairness | No algorithmic balancing; instead a hint suggesting a handover |
 | 5 | Blocks per person | No fixed n; all due blocks are distributed evenly ±1, the extra rotates |
 | 6 | Checking off | Leaves only; containers get an automatic timestamp when all children are done |
 | 7 | End of round | Open items expire and are logged, no carry-over; recap of the previous round |
-| 8 | Rhythm | Interval counts from the last completion; undone items stay due |
+| 8 | Rhythm | Interval counts from the last completion; undone items stay due (a task with an open subtask repeats as a whole) |
 | 9 | Recap | Completion rate per person, not-done with names, takeovers & handovers; no ranking |
 | 10 | Helping out | Check off directly, logged |
 | 11 | Undo | Undo own check-offs + complaints with reason |

@@ -744,14 +744,11 @@ function SectionLabel({ children }: { children: ReactNode }) {
   return <h3 className="mb-2 mt-5 text-xs font-bold uppercase tracking-wide text-muted">{children}</h3>;
 }
 
-function SettingIcon({ children, muted }: { children: ReactNode; muted?: boolean }) {
+function SettingIcon({ children }: { children: ReactNode }) {
   return (
     <span
       aria-hidden
-      className={cx(
-        "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
-        muted ? "bg-surface-muted text-muted" : "bg-accent-soft text-accent-strong",
-      )}
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-strong"
     >
       {children}
     </span>
@@ -885,7 +882,6 @@ function DescriptionField({ value, onSave }: { value: string; onSave: (descripti
 
 function ItemSheet({ located, api }: { located: Located; api: Api }) {
   const { block, task, parent } = located;
-  const container = !parent && task.subtasks.length > 0;
   const moveSub = api.moveTask(block.id, task.id, task.subtasks);
 
   return (
@@ -919,22 +915,12 @@ function ItemSheet({ located, api }: { located: Located; api: Api }) {
 
       <DescriptionField value={task.description} onSave={(description) => api.updateTask(task, { description })} />
 
-      <div className="mt-4 rounded-xl border border-border">
-        {container ? (
-          <div className="flex min-h-13 items-center gap-3 px-3">
-            <SettingIcon muted>
-              <RepeatIcon width={16} height={16} strokeWidth={2.2} />
-            </SettingIcon>
-            <span className="flex-1">{de.config.repeat}</span>
-            <span className="text-sm text-muted">{de.config.repeatPerSubtask}</span>
-          </div>
-        ) : (
-          <RepeatSetting value={task.intervalRounds} onChange={(n) => api.updateTask(task, { intervalRounds: n })} />
-        )}
-      </div>
-
       {!parent && (
         <>
+          <div className="mt-4 rounded-xl border border-border">
+            <RepeatSetting value={task.intervalRounds} onChange={(n) => api.updateTask(task, { intervalRounds: n })} />
+          </div>
+
           <SectionLabel>{de.config.subtasks}</SectionLabel>
           <div className="rounded-xl border border-border">
             <div data-sortable-list={`subs:${task.id}`}>
@@ -999,12 +985,6 @@ function SubtaskRow({ sub, item, first, api }: { sub: EditorTask; item: GestureI
       >
         <span className="min-w-0 flex-1">{sub.name}</span>
         {sub.pending && <Badge tone="warn">{de.config.pending}</Badge>}
-        {sub.intervalRounds !== 1 && (
-          <span className="flex shrink-0 items-center gap-1 text-xs text-muted">
-            <RepeatIcon width={13} height={13} strokeWidth={2.2} />
-            {de.config.intervalShort(sub.intervalRounds)}
-          </span>
-        )}
         <ChevronIcon width={18} height={18} className="shrink-0 text-muted" />
       </button>
     </div>

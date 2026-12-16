@@ -3,6 +3,7 @@ import type { ConfigBlock } from "./config";
 import { attendanceOf, pausesOn, projectRounds, type PlanHistory, type RoundAttendance } from "./plan";
 
 const task = (id: string, intervalRounds = 1) => ({ id, name: id, description: null, intervalRounds, subtasks: [] });
+const sub = (id: string) => ({ id, name: id, description: null });
 
 const config: ConfigBlock[] = [
   { id: "kitchen", name: "Küche", tasks: [task("dishes")] },
@@ -11,7 +12,7 @@ const config: ConfigBlock[] = [
   {
     id: "hall",
     name: "Flur",
-    tasks: [{ ...task("floor"), subtasks: [{ ...task("sweep"), intervalRounds: 1 }, { ...task("mop"), intervalRounds: 2 }] }],
+    tasks: [{ ...task("floor", 2), subtasks: [sub("sweep"), sub("mop")] }],
   },
 ];
 
@@ -40,8 +41,9 @@ describe("projectRounds", () => {
   it("keeps intervals, assuming every round is completed", () => {
     const plans = projectRounds(fresh(), Array.from({ length: 4 }, () => everyone(AB)));
     expect(plans.map((p) => p.due.some((b) => b.id === "windows"))).toEqual([true, false, false, true]);
-    const hall = plans.map((p) => p.due.find((b) => b.id === "hall")!.tasks[0].subtasks.map((s) => s.id));
-    expect(hall).toEqual([["sweep", "mop"], ["sweep"], ["sweep", "mop"], ["sweep"]]);
+    expect(plans.map((p) => p.due.some((b) => b.id === "hall"))).toEqual([true, false, true, false]);
+    const hall = plans[2].due.find((b) => b.id === "hall")!.tasks[0].subtasks.map((s) => s.id);
+    expect(hall).toEqual(["sweep", "mop"]);
   });
 
   it("starts from what is still open: undone leaves stay due", () => {

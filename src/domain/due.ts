@@ -1,11 +1,12 @@
-import { type ConfigBlock, type ConfigTask, isContainer } from "./config";
+import type { ConfigBlock, ConfigTask } from "./config";
 
 /**
- * A leaf is due if it has never been completed, or if at least `interval`
+ * A task is due if it has never been completed, or if at least `interval`
  * active (non-paused) rounds have passed since the round it was last completed
- * in (SPEC §7). Undone leaves therefore stay due until they are completed.
+ * in (SPEC §7). Undone tasks therefore stay due until they are completed.
+ * A task with subtasks counts as completed only when all of them are done.
  */
-export function isLeafDue(
+export function isTaskDue(
   intervalRounds: number,
   lastCompletedActiveSeq: number | undefined,
   currentActiveSeq: number,
@@ -18,15 +19,14 @@ export interface DueSubtask {
   id: string;
   name: string;
   description: string | null;
-  intervalRounds: number;
 }
 
 export interface DueTask {
   id: string;
   name: string;
   description: string | null;
-  /** Interval for leaves; null for containers. */
-  intervalRounds: number | null;
+  /** Interval of the task; its subtasks follow it. */
+  intervalRounds: number;
   /** Due subtasks; empty for leaves. */
   subtasks: DueSubtask[];
 }
@@ -39,10 +39,12 @@ export interface DueBlock {
 
 /**
  * Reduces the configuration to the parts that are due in the round with
- * `currentActiveSeq`. Containers are due if at least one subtask is due,
- * blocks if at least one task is due. Blocks without due tasks are dropped.
+ * `currentActiveSeq`. A task and its subtasks are one unit: a due task comes
+ * with all of its subtasks (SPEC §7). Blocks are due if at least one task is
+ * due; blocks without due tasks are dropped.
  *
- * @param lastCompleted task id → active seq of the round it was last completed in
+ * @param lastCompleted task id → active seq of the round it was last completed
+ *   in; for a task with subtasks, the round in which all of them were done
  */
 export function computeDueBlocks(
   blocks: ConfigBlock[],
@@ -66,15 +68,12 @@ function dueTask(
   lastCompleted: ReadonlyMap<string, number>,
   currentActiveSeq: number,
 ): DueTask | null {
-  if (!isContainer(task)) {
-    return isLeafDue(task.intervalRounds, lastCompleted.get(task.id), currentActiveSeq)
-      ? { id: task.id, name: task.name, description: task.description, intervalRounds: task.intervalRounds, subtasks: [] }
-      : null;
-  }
-  const subtasks = task.subtasks
-    .filter((s) => isLeafDue(s.intervalRounds, lastCompleted.get(s.id), currentActiveSeq))
-    .map((s) => ({ id: s.id, name: s.name, description: s.description, intervalRounds: s.intervalRounds }));
-  return subtasks.length > 0
-    ? { id: task.id, name: task.name, description: task.description, intervalRounds: null, subtasks }
-    : null;
+  if (!isTaskDue(task.intervalRounds, lastCompleted.get(task.id), currentActiveSeq)) return null;
+  return {
+    id: task.id,
+    name: task.name,
+    description: task.description,
+    intervalRounds: task.intervalRounds,
+    subtasks: task.subtasks.map((s) => ({ id: s.id, name: s.name, description: s.description })),
+  };
 }

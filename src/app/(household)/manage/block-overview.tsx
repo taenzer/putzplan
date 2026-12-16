@@ -5,13 +5,13 @@ import type { loadConfigForEditor } from "@/server/services/config";
 type OverviewBlock = Awaited<ReturnType<typeof loadConfigForEditor>>[number];
 type OverviewTask = OverviewBlock["tasks"][number]["subtasks"][number];
 
-function TaskLine({ task, pending, container }: { task: OverviewTask; pending: boolean; container?: boolean }) {
+function TaskLine({ task, pending, subtask }: { task: OverviewTask; pending: boolean; subtask?: boolean }) {
   return (
     <>
       <div className="flex items-baseline gap-2">
         <span className="min-w-0 flex-1">{task.name}</span>
         {pending && <Badge tone="warn">{de.config.pending}</Badge>}
-        {!container && (
+        {!subtask && (
           <span className="shrink-0 text-xs text-muted">{de.config.intervalOption(task.intervalRounds)}</span>
         )}
       </div>
@@ -42,12 +42,12 @@ export function BlockOverview({ config, snapshotAt }: { config: OverviewBlock[];
             <ul className="mt-1 divide-y divide-border text-sm">
               {block.tasks.map((task) => (
                 <li key={task.id} className="py-2">
-                  <TaskLine task={task} pending={pending(task.updatedAt)} container={task.subtasks.length > 0} />
+                  <TaskLine task={task} pending={pending(task.updatedAt)} />
                   {task.subtasks.length > 0 && (
                     <ul className="ml-3 mt-1.5 space-y-1.5 border-l-2 border-border pl-3">
                       {task.subtasks.map((sub) => (
                         <li key={sub.id}>
-                          <TaskLine task={sub} pending={pending(sub.updatedAt)} />
+                          <TaskLine task={sub} pending={pending(sub.updatedAt)} subtask />
                         </li>
                       ))}
                     </ul>
