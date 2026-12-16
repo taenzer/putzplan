@@ -222,6 +222,8 @@ export const rounds = pgTable(
     status: text("status").$type<RoundStatus>().notNull(),
     settings: jsonb("settings").$type<RoundSettingsSnapshot>().notNull(),
     createdAt: createdAt(),
+    /** When the admin last applied the configuration to this round right away (SPEC §5.3). */
+    configAppliedAt: ts("config_applied_at"),
     closedAt: ts("closed_at"),
   },
   (t) => [uniqueIndex("round_household_seq_unique").on(t.householdId, t.seq)],
@@ -351,7 +353,8 @@ export type EventType =
   | "handed_over"
   | "handover_rejected"
   | "expired"
-  | "orphaned";
+  | "orphaned"
+  | "config_applied";
 
 /** Append-only event log (SPEC §9, §17). */
 export const events = pgTable(
@@ -392,6 +395,7 @@ export const comments = pgTable(
 
 export type NotificationType =
   | "round_started"
+  | "round_updated"
   | "handover_received"
   | "handover_rejected"
   | "complaint";

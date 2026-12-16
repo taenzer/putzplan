@@ -12,6 +12,7 @@ const LOOK: Record<HomeNotification["type"], { tone: string; icon: string; Icon:
   handover_rejected: { tone: "bg-warn-soft", icon: "text-warn", Icon: UndoIcon },
   complaint: { tone: "bg-warn-soft", icon: "text-warn", Icon: AlertIcon },
   round_started: { tone: "bg-accent-soft", icon: "text-accent", Icon: RefreshIcon },
+  round_updated: { tone: "bg-accent-soft", icon: "text-accent", Icon: RefreshIcon },
 };
 
 /** Swipe distance that removes a notification. */

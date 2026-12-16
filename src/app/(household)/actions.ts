@@ -16,6 +16,7 @@ import {
   renameBlock,
   updateTask,
 } from "@/server/services/config";
+import { applyConfigNow } from "@/server/services/apply-config";
 import { handOver, rejectHandover } from "@/server/services/handovers";
 import {
   getHousehold,
@@ -347,6 +348,11 @@ export async function updateSettingsAction(_: ActionState, form: FormData): Prom
 }
 
 /** Form fields: `startsOn` (YYYY-MM-DD) and, for manual assignment, `block:<blockId>` = user id. */
+/** Applies blocks and tasks to the running round right away (SPEC §5.3). */
+export async function applyConfigNowAction(householdId: unknown): Promise<ActionState> {
+  return mutateFor(householdId, ({ db, userId, householdId }) => applyConfigNow(db, { userId, householdId }));
+}
+
 export async function startPlanAction(_: ActionState, form: FormData): Promise<ActionState> {
   const assignments: Record<string, string> = {};
   if (str(form, "assignMode") === "manual") {

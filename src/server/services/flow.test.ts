@@ -10,7 +10,8 @@ import {
   loadRecap,
   loadUpcomingPlanRounds,
 } from "../queries/household-view";
-import { createBlock, createTask, updateTask } from "./config";
+import { applyConfigNow, hasPendingConfig } from "./apply-config";
+import { archiveTask, createBlock, createTask, updateTask } from "./config";
 import { addComment, deleteComment, editComment } from "./comments";
 import { handOver, rejectHandover } from "./handovers";
 import {
@@ -299,6 +300,54 @@ describe.skipIf(!hasTestDb)("household flow (integration)", () => {
     await completeAll(r3.id, R3);
     const r4 = await advanceTo(R4);
     expect((await itemsOf(r4.id)).map((i) => i.name)).toEqual(expect.arrayContaining(["Dusche", "Fliesen", "Abfluss"]));
+  });
+
+  it("applies changed blocks and tasks to the running round right away", async () => {
+    const r1 = await advanceTo(R1);
+    const kitchen = await block(r1.id, "Küche");
+    const dishes = await item(r1.id, "Spülen");
+    const stove = await item(r1.id, "Herd");
+    const sink = await item(r1.id, "Waschbecken");
+    await checkItem(db, { userId: dishes.responsibleId!, itemId: dishes.id, now: R1 });
+
+    await createTask(db, { userId: A, blockId: kitchen.blockId, name: "Kühlschrank" });
+    await archiveTask(db, { userId: A, taskId: dishes.taskId });
+    await archiveTask(db, { userId: A, taskId: stove.taskId });
+    await updateTask(db, { userId: A, taskId: sink.taskId, name: "Waschtisch", intervalRounds: 1 });
+    const balcony = await createBlock(db, { userId: A, householdId: household, name: "Balkon" });
+    await createTask(db, { userId: A, blockId: balcony, name: "Fegen" });
+    expect(await hasPendingConfig(db, household, r1.createdAt)).toBe(true);
+
+    await expectError(applyConfigNow(db, { userId: B, householdId: household, now: R1 }), "not_admin");
+    await applyConfigNow(db, { userId: A, householdId: household, now: R1 });
+
+    const names = (await itemsOf(r1.id)).map((i) => i.name);
+    expect(names).toContain("Spülen"); // checked off: stays
+    expect(names).not.toContain("Herd"); // open and deleted: gone
+    expect(names).toContain("Waschtisch");
+    expect((await item(r1.id, "Kühlschrank")).responsibleId).toBe(kitchen.holderId);
+
+    // The new block goes to someone with the fewest blocks; the others keep theirs.
+    const roundBlockRows = await db.select().from(roundBlocks).where(eq(roundBlocks.roundId, r1.id));
+    const count = (userId: string) => roundBlockRows.filter((b) => b.holderId === userId).length;
+    const balconyHolder = (await block(r1.id, "Balkon")).holderId!;
+    expect([A, B, C].every((u) => count(balconyHolder) - 1 <= count(u))).toBe(true);
+    expect((await block(r1.id, "Küche")).holderId).toBe(kitchen.holderId);
+    expect((await item(r1.id, "Fegen")).responsibleId).toBe(balconyHolder);
+
+    const [applied] = await db.select().from(rounds).where(eq(rounds.id, r1.id));
+    expect(applied.configAppliedAt).toEqual(R1);
+    const told = await db.select().from(notifications).where(eq(notifications.type, "round_updated"));
+    expect(told.map((n) => n.userId).sort()).toEqual([B, C].sort());
+
+    // Applying again changes nothing.
+    const before = (await itemsOf(r1.id)).map((i) => [i.id, i.name, i.position]).sort();
+    await applyConfigNow(db, { userId: A, householdId: household, now: R1 });
+    expect((await itemsOf(r1.id)).map((i) => [i.id, i.name, i.position]).sort()).toEqual(before);
+  });
+
+  it("only applies changes while a round is running", async () => {
+    await expectError(applyConfigNow(db, { userId: A, householdId: household, now: T0 }), "round_not_active");
   });
 
   it("catches up several rounds at once", async () => {

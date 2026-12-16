@@ -21,7 +21,7 @@ export function assertRoundActive(round: typeof rounds.$inferSelect, now: Date):
 }
 
 /** Recomputes a container's completion after one of its subtasks changed. */
-async function syncContainer(db: Executor, containerId: string, actorId: string, now: Date): Promise<void> {
+export async function syncContainer(db: Executor, containerId: string, actorId: string, now: Date): Promise<void> {
   const [container] = await db.select().from(roundItems).where(eq(roundItems.id, containerId)).for("update");
   if (!container) return;
   const subtasks = await db

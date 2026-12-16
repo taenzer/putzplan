@@ -29,6 +29,13 @@
       "when": 1797404620207,
       "tag": "0003_interval_on_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797414798709,
+      "tag": "0004_round_config_applied_at",
+      "breakpoints": true
     }
   ]
 }

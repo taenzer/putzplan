@@ -6,12 +6,14 @@ import { ButtonLink, Card, Notice, PageIntro } from "@/components/ui";
 import { de } from "@/i18n/de";
 import { formatDayLong, isoDay } from "@/lib/format";
 import { getDb } from "@/server/db";
+import { configSnapshotAt, hasPendingConfig } from "@/server/services/apply-config";
 import { appOrigin } from "@/server/origin";
 import { loadPeople } from "@/server/queries/household-view";
 import { loadConfigForEditor } from "@/server/services/config";
 import { getHousehold, getOrCreateInvite } from "@/server/services/households";
 import { latestRound, nextRoundStart, scheduleOf, settingsOf, suggestFirstRound } from "@/server/services/rounds";
 import { requireActiveHousehold } from "@/server/session";
+import { ApplyNow } from "./apply-now";
 import { BlockManager } from "./block-editor";
 import { BlockOverview } from "./block-overview";
 import { toEditorBlocks } from "./editor-model";
@@ -40,7 +42,10 @@ export default async function ManagePage() {
   ]);
   const tz = household.timezone;
   const next = nextRoundStart(household, latest);
-  const snapshotAt = latest?.createdAt ?? null;
+  const snapshotAt = latest ? configSnapshotAt(latest) : null;
+  // Only a running round can take changes right away (SPEC §5.3).
+  const canApplyNow =
+    isAdmin && latest?.status === "active" && !!snapshotAt && (await hasPendingConfig(db, householdId, snapshotAt));
   const inviteUrl = invite ? `${await appOrigin()}/invite/${invite.token}` : null;
   const start = isAdmin && !household.planStartedAt ? await startPlanProps(household, people) : null;
 
@@ -49,6 +54,8 @@ export default async function ManagePage() {
       <PageIntro title={de.manage.title}>
         {next && latest ? de.manage.pendingInfo(formatDayLong(next, tz)) : de.manage.pendingInfoNotStarted}
       </PageIntro>
+
+      {canApplyNow && <ApplyNow householdId={householdId} />}
 
       {!isAdmin && (
         <div className="mb-4">

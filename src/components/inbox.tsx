@@ -12,6 +12,8 @@ export function notificationText(n: Notification, nameOf: (id: string | null) =>
   switch (n.type) {
     case "round_started":
       return de.inbox.roundStarted;
+    case "round_updated":
+      return de.inbox.roundUpdated;
     case "handover_received":
       return de.inbox.handoverReceived(nameOf(p.from ?? null), what);
     case "handover_rejected":
