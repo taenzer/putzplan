@@ -88,7 +88,9 @@ describe.skipIf(!hasTestDb)("statistics (integration)", () => {
     await advanceRounds(db, household, R2);
     const stats = await loadStats(db, household, null);
     expect(stats.roundCount).toBe(1);
-    const [anna, ben] = stats.members;
+    // Members come in join order (both joined at the same moment here), not by rank.
+    const anna = stats.members.find((m) => m.userId === A)!;
+    const ben = stats.members.find((m) => m.userId === B)!;
     expect(anna).toMatchObject({
       userId: A,
       name: "Anna",
