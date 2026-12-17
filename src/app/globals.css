@@ -23,6 +23,8 @@
   --warn-strong: #8a4a06;
   /* Complained items (yellow part of rings and the progress bar). */
   --flag: #f5b82e;
+  /* The others' thin progress bars on the home screen. */
+  --peer: #8a9690;
   /* Plan grid (plan page): the cells, and the date tiles a touch lighter. */
   --plan-cell: #fafaf9;
   --plan-date: #fffffe;
@@ -50,6 +52,7 @@
     --accent-faint: #132a26;
     --warn-strong: #fcd34d;
     --flag: #d9a21b;
+    --peer: #7d8b85;
     --plan-cell: #18201d;
     --plan-date: #1c2522;
   }
@@ -73,6 +76,7 @@
   --color-danger-contrast: var(--danger-contrast);
   --color-done: var(--done);
   --color-accent-muted: var(--accent-muted);
+  --color-peer: var(--peer);
   --color-accent-faint: var(--accent-faint);
   --color-warn-strong: var(--warn-strong);
   --color-flag: var(--flag);
@@ -188,6 +192,11 @@ dialog::backdrop {
     width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
     left 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
     clip-path 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* Checkered finish line right of the progress bars. */
+.finish-line {
+  background-image: conic-gradient(var(--text) 25%, var(--surface) 0 50%, var(--text) 0 75%, var(--surface) 0);
+  background-size: 6px 6px;
 }
 /* Paused cells and rounds on the plan page. */
 .hatched {

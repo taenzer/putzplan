@@ -115,6 +115,9 @@ export const de = {
     doneCount: (done: number, total: number) => `${done}/${total} erledigt`,
     progressLabel: (done: number, total: number, complained: number) =>
       `${done} von ${total} ${plural(total, "Aufgabe", "Aufgaben")} erledigt${complained ? `, ${complained} beanstandet` : ""}`,
+    peersLabel: "Fortschritt der anderen",
+    peerProgressLabel: (name: string, done: number, total: number) =>
+      `${name}: ${done} von ${total} ${plural(total, "Aufgabe", "Aufgaben")} erledigt`,
     blockLabel: (name: string, done: number, total: number, complained: number) =>
       `${name}, ${done} von ${total} erledigt${complained ? `, ${complained} beanstandet` : ""}`,
     othersRow: (who: string, block: string) => `${who} · ${block}`,

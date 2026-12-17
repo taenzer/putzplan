@@ -226,6 +226,19 @@ export function HomeRound({ model, notifications }: { model: HomeRoundModel; not
   }).length;
   const allDone = topItems.length > 0 && topDone === topItems.length;
 
+  // Thin bars of the others: their top-level tasks, done once all their leaves are.
+  const leafById = new Map(leavesOf([...model.mine, ...model.others].flatMap((b) => b.items)).map((l) => [l.id, l]));
+  const leafDone = (id: string) => {
+    const leaf = leafById.get(id);
+    return !!leaf && !!stateIn(overrides, leaf).completedBy;
+  };
+  const peers = model.peers.map((p) => ({
+    userId: p.userId,
+    name: p.name,
+    done: p.tasks.filter((ids) => ids.every(leafDone)).length,
+    total: p.tasks.length,
+  }));
+
   const toggleOpen = (key: string) => setOpen((o) => ({ ...o, [key]: !o[key] }));
   const toggleDesc = (id: string) => setDescOpen((d) => ({ ...d, [id]: !d[id] }));
   const commentsBadge = (b: HomeBlock, onMuted: boolean, className: string) => (
@@ -532,7 +545,13 @@ export function HomeRound({ model, notifications }: { model: HomeRoundModel; not
           <h1 className="text-sm font-bold">{model.title}</h1>
           <Countdown endsAt={model.endsAt} renderedAt={model.renderedAt} allDone={allDone} />
         </div>
-        <ProgressBar done={topDone} flagged={topFlagged} total={topItems.length} />
+        <div className="mt-3 flex gap-1.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-[9px]">
+            <ProgressBar done={topDone} flagged={topFlagged} total={topItems.length} />
+            {peers.length > 0 && <PeerBars peers={peers} />}
+          </div>
+          <div aria-hidden className="finish-line w-3 shrink-0 rounded-[2px]" />
+        </div>
       </section>
 
       <Notifications householdId={householdId} items={notifications} onOpen={openBlock} />
@@ -616,7 +635,7 @@ function ProgressBar({ done, flagged, total }: { done: number; flagged: number; 
     <div
       role="img"
       aria-label={de.home.progressLabel(done, total, flagged)}
-      className="relative mt-3 h-6 overflow-hidden rounded-xl bg-surface-muted"
+      className="relative h-6 overflow-hidden rounded-xl bg-surface-muted"
     >
       <div className="bar-fill absolute inset-y-0 bg-flag" style={{ left: `${pct}%`, width: `${flagPct}%` }} />
       <div aria-hidden className="tabular absolute inset-0 flex items-center justify-center text-xs font-bold text-text">
@@ -630,6 +649,44 @@ function ProgressBar({ done, flagged, total }: { done: number; flagged: number; 
       >
         {label}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The others' progress under my bar: one 2px line each with a dot carrying
+ * their initial at its tip; in the accent once they are through.
+ */
+function PeerBars({ peers }: { peers: { userId: string; name: string; done: number; total: number }[] }) {
+  return (
+    <div role="group" aria-label={de.home.peersLabel} className="flex flex-col gap-[9px] px-[7px] pb-1.5">
+      {peers.map((p) => {
+        const pct = p.total ? (p.done / p.total) * 100 : 100;
+        const finished = p.done === p.total;
+        return (
+          <div
+            key={p.userId}
+            role="img"
+            aria-label={de.home.peerProgressLabel(p.name, p.done, p.total)}
+            className="relative h-0.5 rounded-[1px] bg-border"
+          >
+            <div
+              className={cx("bar-fill absolute inset-y-0 left-0 rounded-[1px]", finished ? "bg-accent" : "bg-peer")}
+              style={{ width: `${pct}%` }}
+            />
+            <span
+              aria-hidden
+              className={cx(
+                "bar-fill absolute -top-1.5 -ml-[7px] flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] font-bold",
+                finished ? "bg-accent text-accent-contrast" : "bg-peer text-surface",
+              )}
+              style={{ left: `${pct}%` }}
+            >
+              {p.name.slice(0, 1).toUpperCase()}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
