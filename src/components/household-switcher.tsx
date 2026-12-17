@@ -11,8 +11,9 @@ import { Badge, cx } from "./ui";
 export type SwitcherHousehold = { id: string; name: string; isAdmin: boolean };
 
 /**
- * Icon next to the household name in the header: opens a sheet with all of
- * the user's households and a way to create another one (SPEC §4, §15).
+ * Icon next to the household name in the header, centred on the name's line
+ * (not on name and page title together): opens a sheet with all of the
+ * user's households and a way to create another one (SPEC §4, §15).
  */
 export function HouseholdSwitcher({ currentId, households }: { currentId: string; households: SwitcherHousehold[] }) {
   const [open, setOpen] = useState(false);
@@ -24,7 +25,7 @@ export function HouseholdSwitcher({ currentId, households }: { currentId: string
         onClick={() => setOpen(true)}
         aria-label={de.nav.switchHousehold}
         aria-haspopup="dialog"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-muted"
+        className="relative -top-[7px] flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-muted"
       >
         <SwitchIcon width={18} height={18} strokeWidth={2.2} />
       </button>

@@ -30,15 +30,18 @@ export default async function HouseholdLayout({ children }: { children: ReactNod
       >
         <div className="mx-auto flex max-w-xl items-center gap-2 px-4 py-3">
           <div className="flex min-w-0 flex-1 items-center gap-0.5">
-            {/* Name and page title together are as tall as the switcher button, so the bar keeps its height. */}
-            <Link href="/" className="min-w-0">
+            {/* Name and page title together are 36px tall, like the account button, so the bar keeps its height. */}
+            <Link href="/" className="flex min-h-9 min-w-0 flex-col justify-center">
               <span className="block truncate text-lg font-bold leading-[22px]">{household.name}</span>
               <PageSubtitle />
             </Link>
-            <HouseholdSwitcher
-              currentId={householdId}
-              households={households.map((h) => ({ id: h.id, name: h.name, isAdmin: h.role === "admin" }))}
-            />
+            {/* Only worth showing with more than one household; creating another one is on the account page. */}
+            {households.length > 1 && (
+              <HouseholdSwitcher
+                currentId={householdId}
+                households={households.map((h) => ({ id: h.id, name: h.name, isAdmin: h.role === "admin" }))}
+              />
+            )}
           </div>
           <Link
             href="/account"
