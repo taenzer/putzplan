@@ -1,6 +1,6 @@
 import { notificationText } from "@/components/inbox";
 import { de } from "@/i18n/de";
-import type { HouseholdView, ItemView } from "@/server/queries/household-view";
+import type { BlockView, HouseholdView, ItemView } from "@/server/queries/household-view";
 import { formatDateTime, formatShortDay, lastDayOf } from "./format";
 import { makeNameOf, splitRound } from "./view-helpers";
 
@@ -72,6 +72,17 @@ export interface HomeNotification {
   roundBlockId: string | null;
 }
 
+/**
+ * Another member's progress for the thin bars under the own progress bar
+ * (SPEC §15): their top-level tasks, counted like the viewer's own, each as
+ * the ids of its leaves (a task is done when all of them are).
+ */
+export interface HomePeer {
+  userId: string;
+  name: string;
+  tasks: string[][];
+}
+
 export interface HomeRoundModel {
   householdId: string;
   viewerId: string;
@@ -84,6 +95,7 @@ export interface HomeRoundModel {
   targets: { userId: string; name: string }[];
   mine: HomeBlock[];
   others: HomeBlock[];
+  peers: HomePeer[];
 }
 
 export function buildNotifications(view: HouseholdView): HomeNotification[] {
@@ -213,5 +225,29 @@ export function buildHomeRound(view: HouseholdView, now: Date): HomeRoundModel |
       ),
     ],
     others: others.map((b) => block(`other:${b.id}`, b, b.items)),
+    peers: view.people
+      .filter((p) => p.role !== null && p.userId !== viewerId)
+      .map((p) => ({ userId: p.userId, name: p.name, tasks: tasksOf(round.blocks, p.userId) }))
+      .filter((p) => p.tasks.length > 0),
   };
+}
+
+/**
+ * A member's top-level tasks as their leaf ids, split like the viewer's own
+ * (`splitRound`): every task of the blocks they hold, plus tasks and subtasks
+ * they took over from other blocks.
+ */
+function tasksOf(blocks: BlockView[], userId: string): string[][] {
+  const leaves = (items: ItemView[]): string[] => items.flatMap((i) => (i.isLeaf ? [i.id] : leaves(i.subtasks)));
+  const tasks: string[][] = [];
+  for (const block of blocks) {
+    for (const item of block.items) {
+      if (block.holderId === userId || item.responsibleId === userId) tasks.push(leaves([item]));
+      else {
+        const subs = item.subtasks.filter((s) => s.responsibleId === userId);
+        if (subs.length > 0) tasks.push(leaves(subs));
+      }
+    }
+  }
+  return tasks.filter((t) => t.length > 0);
 }
