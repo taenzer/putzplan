@@ -18,7 +18,7 @@ import { getDb, type Db } from "@/server/db";
 import { notifications, roundBlocks, roundItems, sessions } from "@/server/db/schema";
 import { addComment } from "@/server/services/comments";
 import { createBlock, createTask } from "@/server/services/config";
-import { handOver } from "@/server/services/handovers";
+import { handOver, rejectHandover } from "@/server/services/handovers";
 import {
   createHousehold,
   getOrCreateInvite,
@@ -137,10 +137,39 @@ async function seed(db: Db, now: DateTime) {
     await advanceRounds(db, household, start.plus({ hours: 9 }).toJSDate());
     const round = (await currentRound(db, household))!;
     const at = start.plus({ days: 3, hours: 18 }).toJSDate();
+    // A bit of everyday life for the statistics page: handovers, comments, complaints.
+    const early = start.plus({ days: 1, hours: 19 }).toJSDate();
+    const bensLeaf = (await leavesOf(round.id)).find(
+      (l) => l.responsibleId === ben && !l.parentItemId && !hintTasks.has(l.name),
+    );
+    if (bensLeaf && r % 2 === 1) {
+      const handoverId = await handOver(db, {
+        userId: ben,
+        roundBlockId: bensLeaf.roundBlockId,
+        itemId: bensLeaf.id,
+        toUserId: r === 1 ? anna : bea,
+        reason: "Schaffe ich diese Woche nicht.",
+        now: early,
+      });
+      if (r === 3) await rejectHandover(db, { userId: bea, handoverId, reason: "Ich bin selbst knapp dran.", now: early });
+    }
+    const [commentBlock] = await db.select().from(roundBlocks).where(eq(roundBlocks.roundId, round.id));
+    const writers = [anna, bea, kim, anna, ben];
+    const text = "Putzmittel ist fast leer, bitte nachkaufen.";
+    await addComment(db, { userId: writers[r], roundBlockId: commentBlock.id, text, now: early });
+    if (r !== 1) await addComment(db, { userId: anna, roundBlockId: commentBlock.id, text: "Ist notiert!", now: early });
     for (const leaf of await leavesOf(round.id)) {
       if (skip[r]?.includes(leaf.name)) continue;
       const by = hintTasks.has(leaf.name) ? kim : (leaf.responsibleId ?? kim);
       await checkItem(db, { userId: by, itemId: leaf.id, now: at });
+    }
+    if (r === 2 || r === 4) {
+      const bensDone = (await leavesOf(round.id)).find((l) => l.completedBy === ben);
+      if (bensDone) {
+        const reason = "Bitte noch mal gründlicher.";
+        await complainItem(db, { userId: bea, itemId: bensDone.id, reason, now: start.plus({ days: 4 }).toJSDate() });
+        await checkItem(db, { userId: ben, itemId: bensDone.id, now: start.plus({ days: 5 }).toJSDate() });
+      }
     }
   }
 

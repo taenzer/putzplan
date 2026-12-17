@@ -34,6 +34,14 @@ export const CalendarIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01" strokeWidth="2.4" />
   </Icon>
 );
+export const ChartIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M4 20h16" />
+    <rect x="5.5" y="11" width="3.5" height="6.5" rx="1" />
+    <rect x="10.25" y="5" width="3.5" height="12.5" rx="1" />
+    <rect x="15" y="8.5" width="3.5" height="9" rx="1" />
+  </Icon>
+);
 export const PauseIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <circle cx="12" cy="12" r="9" />

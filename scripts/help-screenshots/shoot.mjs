@@ -76,6 +76,7 @@ const SHOTS = {
     before: (page) => page.locator('button[aria-label^="Du, "]').nth(2).click(),
     capture: "screen",
   },
+  stats: { path: "/stats", capture: "screen" },
   manage: { path: "/manage", capture: "screen" },
   "task-sheet": {
     path: "/manage",

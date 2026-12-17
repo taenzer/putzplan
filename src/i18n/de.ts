@@ -36,6 +36,7 @@ export const de = {
   nav: {
     home: "Start",
     plan: "Plan",
+    stats: "Statistik",
     manage: "Verwalten",
     inbox: "Benachrichtigungen",
     account: "Konto",
@@ -429,6 +430,72 @@ export const de = {
     version: (version: string) => `Version ${version}`,
   },
 
+  stats: {
+    title: "Statistik",
+    ranges: { last: "Letzte 4 Runden", all: "Insgesamt" },
+    rangeLabel: "Zeitraum",
+    period: (rounds: number, from: string, to: string) =>
+      `${rounds} abgeschlossene ${plural(rounds, "Runde", "Runden")}, ${from}–${to}`,
+    empty: "Noch keine Runde abgeschlossen. Die Statistik füllt sich, sobald die erste Runde vorbei ist.",
+    ranking: "Rangliste",
+    rankingHint: "Platziert nach Quote: wie viele der eigenen Aufgaben man selbst erledigt hat.",
+    place: (n: number) => `${n}.`,
+    podiumLabel: (place: number, name: string, rate: number) => `${place}. Platz: ${name}, ${rate} %`,
+    rate: (rate: number) => `${rate} %`,
+    doneOf: (done: number, assigned: number) => `${done} von ${assigned}`,
+    highlights: "Auszeichnungen",
+    mostHelp: "Meiste Hilfe",
+    mostHelpText: (n: number) => `${n} ${plural(n, "Aufgabe", "Aufgaben")} für andere erledigt`,
+    mostDone: "Am meisten geschafft",
+    mostDoneText: (n: number) => `${n} ${plural(n, "Aufgabe", "Aufgaben")} insgesamt erledigt`,
+    table: "Alle Zahlen",
+    tableHint: "Zum Seitwärts-Scrollen wischen.",
+    person: "Person",
+    you: "du",
+    notRanked: "–",
+    columns: {
+      rank: { short: "Platz", long: "Platzierung in der Rangliste" },
+      rate: {
+        short: "Quote",
+        long: "Selbst erledigte von zugewiesenen Aufgaben",
+      },
+      assigned: {
+        short: "Zugewiesen",
+        long: "Aufgaben, für die man am Rundenende verantwortlich war",
+      },
+      done: { short: "Erledigt", long: "Davon selbst erledigt" },
+      doneByOthers: {
+        short: "Von anderen",
+        long: "Davon hat jemand anderes erledigt",
+      },
+      expired: {
+        short: "Liegen geblieben",
+        long: "Davon bis zum Rundenende nicht erledigt",
+      },
+      helped: {
+        short: "Übernommen",
+        long: "Aufgaben anderer (oder ohne Verantwortliche), die man selbst erledigt hat",
+      },
+      complainedAbout: {
+        short: "Bemängelt",
+        long: "Eigene Häkchen, die jemand beanstandet hat",
+      },
+      complaintsFiled: {
+        short: "Beanstandet",
+        long: "Beanstandungen, die man selbst geschrieben hat",
+      },
+      handedOver: { short: "Abgegeben", long: "Übergaben an andere" },
+      received: { short: "Erhalten", long: "Übergaben von anderen bekommen" },
+      rejected: { short: "Zurückgewiesen", long: "Davon zurückgewiesen" },
+      comments: { short: "Kommentare", long: "Geschriebene Kommentare" },
+      rounds: {
+        short: "Runden",
+        long: "Runden, in denen man dabei war (nicht pausiert)",
+      },
+    },
+    legend: "Was die Spalten bedeuten",
+  },
+
   help: {
     title: "Anleitung",
     intro:
@@ -551,6 +618,16 @@ export const de = {
           "Zieh ganz oben weiter nach unten (am Computer: nach oben scrollen), um vergangene Runden zu sehen und was dort erledigt wurde.",
         ],
         shots: [{ name: "plan", alt: "Der Plan mit Runden als Zeilen und Personen als Spalten" }],
+      },
+      {
+        id: "statistik",
+        title: "Statistik",
+        paragraphs: [
+          "Unter „Statistik“ siehst du, wie es in den abgeschlossenen Runden gelaufen ist. Aufs Siegerpodest kommt, wer den größten Teil der eigenen Aufgaben selbst erledigt hat – nicht, wer am meisten gemacht hat. So hat auch eine Person mit wenig Aufgaben eine Chance.",
+          "Darunter stehen alle Zahlen pro Person: zugewiesen, erledigt, für andere übernommen, beanstandet, abgegeben, Kommentare und mehr. Was eine Spalte bedeutet, steht unter „Was die Spalten bedeuten“.",
+        ],
+        tips: ["Mit „Letzte 4 Runden“ siehst du, wer gerade gut dabei ist. Die laufende Runde zählt erst, wenn sie vorbei ist."],
+        shots: [{ name: "stats", alt: "Die Statistik mit Siegerpodest und Tabelle" }],
       },
       {
         id: "pausieren",
