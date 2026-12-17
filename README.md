@@ -82,6 +82,7 @@ cp docker-compose.dev.yml docker-compose.override.yml
 | `npm run db:generate` | Create a migration after changing the schema       |
 | `npm run db:migrate`  | Apply migrations from `drizzle/`                   |
 | `npm run db:studio`   | Drizzle Studio                                     |
+| `scripts/help-screenshots/` | Screenshots for the help page ([how](scripts/help-screenshots/README.md)) |
 
 ### Tests
 

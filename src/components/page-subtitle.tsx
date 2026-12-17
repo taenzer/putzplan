@@ -9,6 +9,7 @@ const TITLES: Record<string, string> = {
   plan: de.nav.plan,
   manage: de.nav.manage,
   inbox: de.nav.inbox,
+  help: de.nav.help,
   handover: de.handover.title,
   reject: de.handover.rejectTitle,
   complain: de.complaint.title,

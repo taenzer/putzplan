@@ -1,0 +1,54 @@
+{
+  "start": {
+    "width": 390,
+    "height": 844
+  },
+  "progress": {
+    "width": 358,
+    "height": 131
+  },
+  "notifications": {
+    "width": 358,
+    "height": 204
+  },
+  "card": {
+    "width": 358,
+    "height": 424
+  },
+  "complaint": {
+    "width": 390,
+    "height": 844
+  },
+  "handover": {
+    "width": 390,
+    "height": 844
+  },
+  "comments": {
+    "width": 390,
+    "height": 844
+  },
+  "others": {
+    "width": 358,
+    "height": 373
+  },
+  "plan": {
+    "width": 390,
+    "height": 844
+  },
+  "plan-sheet": {
+    "width": 390,
+    "height": 844
+  },
+  "manage": {
+    "width": 390,
+    "height": 844
+  },
+  "task-sheet": {
+    "width": 390,
+    "height": 844
+  },
+  "members": {
+    "width": 390,
+    "height": 844
+  }
+}

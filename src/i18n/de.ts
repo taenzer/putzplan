@@ -39,6 +39,7 @@ export const de = {
     manage: "Verwalten",
     inbox: "Benachrichtigungen",
     account: "Konto",
+    help: "Anleitung",
     switchHousehold: "Haushalt wechseln",
   },
 
@@ -404,6 +405,186 @@ export const de = {
     deleteConfirm: "Konto wirklich löschen? Deine Historie bleibt anonymisiert erhalten.",
     deleteInfo: "Deine Historie bleibt anonymisiert („Ehemaliges Mitglied“) erhalten.",
     version: (version: string) => `Version ${version}`,
+  },
+
+  help: {
+    title: "Anleitung",
+    intro:
+      "Hier siehst du in ein paar Minuten, wie der Putzplan funktioniert. Die Bilder zeigen eine Beispiel-WG mit Kim, Anna, Ben und Clara.",
+    contents: "Inhalt",
+    sections: [
+      {
+        id: "idee",
+        title: "Die Idee",
+        paragraphs: [
+          "Alles, was im Haushalt zu tun ist, steckt in Blöcken wie „Küche“ oder „Bad“. Jeder Block besteht aus Aufgaben, manche davon haben noch Unteraufgaben.",
+          "Der Plan läuft in Runden, zum Beispiel jede Woche. Zu Beginn jeder Runde verteilt die App die Blöcke reihum: Jede Person bekommt etwa gleich viele, und einen Block bekommt, wer ihn am längsten nicht hatte.",
+          "Was am Ende einer Runde nicht abgehakt ist, verfällt. Es wird nichts in die nächste Runde mitgenommen.",
+        ],
+        tips: [
+          "Manche Aufgaben sind nur alle paar Runden dran, zum Beispiel „Kühlschrank auswischen“ alle vier Wochen. Dann tauchen sie auch nur dann auf.",
+        ],
+        shots: [],
+      },
+      {
+        id: "start",
+        title: "Die Startseite",
+        paragraphs: [
+          "Auf der Startseite findest du alles für die laufende Runde: oben deinen Fortschritt und die Restzeit, darunter neue Benachrichtigungen, dann deine eigenen Aufgaben und ganz unten die Blöcke der anderen.",
+        ],
+        tips: [],
+        shots: [{ name: "start", alt: "Die Startseite mit Fortschritt, Benachrichtigungen, eigenen Blöcken und den Blöcken der anderen" }],
+      },
+      {
+        id: "fortschritt",
+        title: "Fortschritt und Restzeit",
+        paragraphs: [
+          "Der große Balken zeigt, wie viele deiner Aufgaben schon erledigt sind. Gelb bedeutet: Jemand hat eine deiner Aufgaben beanstandet, sie ist wieder offen.",
+          "Die dünnen Linien darunter sind die anderen, jede mit ihrer Initiale. Wer alles geschafft hat, ist grün und steht an der Ziellinie rechts.",
+          "Oben rechts steht, wie lange die Runde noch läuft. Grün heißt: Es ist noch Zeit. Orange: weniger als drei Tage. Rot: Der letzte Tag läuft, dann zählt die Uhr die Stunden herunter.",
+        ],
+        tips: [],
+        shots: [{ name: "progress", alt: "Fortschrittsbalken mit den Linien der anderen und der Ziellinie" }],
+      },
+      {
+        id: "abhaken",
+        title: "Aufgaben abhaken",
+        paragraphs: [
+          "Tipp auf einen Block, um ihn aufzuklappen. Tipp dann auf eine Aufgabe, um sie abzuhaken. Hast du dich vertippt, tipp einfach noch einmal: Dann ist sie wieder offen.",
+          "Hat eine Aufgabe Unteraufgaben, hakst du diese einzeln ab. Die Aufgabe ist fertig, wenn alle Unteraufgaben erledigt sind.",
+        ],
+        tips: [
+          "Hinter dem ⓘ steht eine kurze Beschreibung, zum Beispiel womit man putzt.",
+          "Ein Kreis mit einem Buchstaben heißt: Jemand anderes hat das für dich erledigt.",
+          "Sind alle Aufgaben eines Blocks erledigt, gibt es ein kleines „Super!“, und wenn du alles geschafft hast, eine Überraschung.",
+        ],
+        shots: [{ name: "card", alt: "Ein aufgeklappter Block mit offenen, erledigten und beanstandeten Aufgaben" }],
+      },
+      {
+        id: "mithelfen",
+        title: "Bei anderen mithelfen",
+        paragraphs: [
+          "Unter „Die anderen“ siehst du alle übrigen Blöcke. Klapp einen auf und hak ab, was du für jemand anderen erledigt hast. Das geht ohne Rückfrage, und die Person sieht, dass du es warst.",
+        ],
+        tips: ["Deine eigenen Häkchen kannst du bis zum Ende der Runde wieder zurücknehmen."],
+        shots: [{ name: "others", alt: "Die Blöcke der anderen, einer davon aufgeklappt" }],
+      },
+      {
+        id: "beanstanden",
+        title: "Beanstanden",
+        paragraphs: [
+          "Wurde etwas abgehakt, ist aber nicht richtig sauber? Tipp auf die erledigte Aufgabe einer anderen Person und schreib kurz, was fehlt. Die Aufgabe ist dann wieder offen, und die verantwortliche Person bekommt eine Benachrichtigung.",
+        ],
+        tips: ["Ohne Begründung geht es nicht, damit klar ist, was noch zu tun ist."],
+        shots: [{ name: "complaint", alt: "Das Fenster zum Beanstanden mit einem Feld für die Begründung" }],
+      },
+      {
+        id: "uebergeben",
+        title: "Übergeben und Zurückweisen",
+        paragraphs: [
+          "Du schaffst etwas nicht? Halte die Aufgabe gedrückt (am Computer: Rechtsklick), wähl eine Person aus und schreib kurz, warum. Hältst du den Kopf eines Blocks gedrückt, übergibst du den ganzen Block.",
+          "Wer etwas übergeben bekommt, sieht es oben im Block und kann es mit „Zurückweisen“ ablehnen. Dann geht es zurück.",
+        ],
+        tips: [
+          "Übergeben kann nur, wer gerade verantwortlich ist, und nur an jemanden, der in dieser Runde nicht pausiert.",
+        ],
+        shots: [{ name: "handover", alt: "Das Fenster zum Übergeben mit der Auswahl der Person und einer Begründung" }],
+      },
+      {
+        id: "fairness",
+        title: "Fairness-Hinweis",
+        paragraphs: [
+          "Hast du eine Aufgabe mehrmals hintereinander gemacht, schlägt dir die App vor, sie an jemanden abzugeben, der sie lange nicht hatte. Mit „Übertragen?“ öffnet sich die Übergabe schon ausgefüllt, mit „Ausblenden“ verschwindet der Hinweis für diese Runde.",
+        ],
+        tips: ["Den Hinweis siehst du im Bild bei „Aufgaben abhaken“ oben."],
+        shots: [],
+      },
+      {
+        id: "kommentare",
+        title: "Kommentare",
+        paragraphs: [
+          "Jeder Block hat pro Runde einen eigenen kleinen Chat. Tipp auf die Sprechblase am Block, um zu lesen oder zu schreiben, zum Beispiel „Der neue Reiniger steht im Regal“.",
+        ],
+        tips: ["Deine eigenen Kommentare kannst du bis zum Ende der Runde bearbeiten oder löschen."],
+        shots: [{ name: "comments", alt: "Die Kommentare zu einem Block" }],
+      },
+      {
+        id: "benachrichtigungen",
+        title: "Benachrichtigungen",
+        paragraphs: [
+          "Wenn dir jemand etwas übergibt, eine Übergabe zurückweist, etwas beanstandet oder eine neue Runde beginnt, steht das oben auf der Startseite.",
+          "Tipp auf eine Benachrichtigung, um direkt zum passenden Block zu springen. Wisch sie zur Seite, um sie zu entfernen.",
+        ],
+        tips: [],
+        shots: [{ name: "notifications", alt: "Zwei Benachrichtigungen: eine Übergabe und eine Beanstandung" }],
+      },
+      {
+        id: "plan",
+        title: "Der Plan",
+        paragraphs: [
+          "Unter „Plan“ siehst du, wer wann was macht: eine Zeile pro Runde, eine Spalte pro Person, du ganz links. Oben steht die laufende Runde, darunter die nächsten.",
+          "Die kommenden Runden sind eine Vorschau. Was wirklich dran ist, hängt davon ab, was bis dahin erledigt wird.",
+        ],
+        tips: [
+          "Zieh ganz oben weiter nach unten (am Computer: nach oben scrollen), um vergangene Runden zu sehen und was dort erledigt wurde.",
+        ],
+        shots: [{ name: "plan", alt: "Der Plan mit Runden als Zeilen und Personen als Spalten" }],
+      },
+      {
+        id: "pausieren",
+        title: "Pausieren",
+        paragraphs: [
+          "Du bist im Urlaub? Tipp im Plan auf deine Zelle in einer kommenden Runde und schalte „In dieser Runde pausieren“ ein. Du bekommst dann in dieser Runde keine Blöcke, kannst aber trotzdem mithelfen.",
+        ],
+        tips: [
+          "Für spontane Ausfälle in der laufenden Runde: Übergib deine Aufgaben.",
+          "Die Admin-Person kann auch andere oder den ganzen Haushalt pausieren.",
+        ],
+        shots: [{ name: "plan-sheet", alt: "Die Details einer kommenden Runde mit dem Schalter zum Pausieren" }],
+      },
+      {
+        id: "verwalten",
+        title: "Blöcke und Aufgaben verwalten",
+        paragraphs: [
+          "Unter „Verwalten“ sehen alle, welche Blöcke und Aufgaben es gibt. Ändern kann sie nur die Admin-Person.",
+          "Tipp auf eine Aufgabe, um Name, Beschreibung, Wiederholung und Unteraufgaben zu bearbeiten. Mit dem Plus unten rechts legst du neue Blöcke und Aufgaben an.",
+          "Änderungen gelten ab der nächsten Runde. Sollen sie sofort gelten, tipp auf „Jetzt übernehmen“.",
+        ],
+        tips: [
+          "Gedrückt halten und ziehen sortiert um, nach links wischen löscht, der Stift benennt um.",
+          "Unter „Einstellungen“ legt die Admin-Person fest, wie lang eine Runde ist und an welchem Wochentag sie beginnt.",
+        ],
+        shots: [
+          { name: "manage", alt: "Die Liste der Blöcke und Aufgaben unter „Verwalten“" },
+          { name: "task-sheet", alt: "Eine Aufgabe bearbeiten: Beschreibung, Wiederholung und Unteraufgaben" },
+        ],
+      },
+      {
+        id: "mitglieder",
+        title: "Mitglieder einladen",
+        paragraphs: [
+          "Unter „Verwalten“ → „Mitglieder“ steht der Einladungslink. Schick ihn zum Beispiel in den WG-Chat. Wer ihn öffnet und sich anmeldet, ist dabei.",
+          "Neue Mitglieder bekommen ab der nächsten Runde Blöcke, mithelfen können sie sofort.",
+        ],
+        tips: [
+          "Der Link gilt sieben Tage und kann von mehreren Leuten benutzt werden. „Neuen Link erzeugen“ macht den alten ungültig.",
+          "Die Admin-Rolle kann an jemand anderen weitergegeben werden.",
+        ],
+        shots: [{ name: "members", alt: "Die Mitgliederliste mit dem Einladungslink" }],
+      },
+      {
+        id: "konto",
+        title: "Konto und mehrere Haushalte",
+        paragraphs: [
+          "Oben rechts über das Personen-Symbol kommst du zu deinem Konto. Dort änderst du deinen Namen, legst einen weiteren Haushalt an oder meldest dich ab.",
+          "Bist du in mehreren Haushalten, wechselst du über die beiden Pfeile neben dem Haushaltsnamen.",
+        ],
+        tips: [
+          "Auf dem Handy kannst du die App über das Browser-Menü mit „Zum Startbildschirm hinzufügen“ wie eine normale App öffnen.",
+        ],
+        shots: [],
+      },
+    ],
   },
 
   errors: {

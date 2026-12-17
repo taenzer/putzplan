@@ -58,6 +58,13 @@ export const UserIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M4 21c1-4 4-6 8-6s7 2 8 6" />
   </Icon>
 );
+export const HelpIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6" />
+    <path d="M12 17.2h.01" strokeWidth="2.6" />
+  </Icon>
+);
 export const CheckIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="m5 12.5 4.5 4.5L19 7.5" />
