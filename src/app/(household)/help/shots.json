@@ -5,11 +5,11 @@
   },
   "progress": {
     "width": 358,
-    "height": 131
+    "height": 133
   },
   "notifications": {
     "width": 358,
-    "height": 204
+    "height": 224
   },
   "card": {
     "width": 358,
@@ -29,7 +29,7 @@
   },
   "others": {
     "width": 358,
-    "height": 373
+    "height": 374
   },
   "plan": {
     "width": 390,
@@ -44,6 +44,10 @@
     "height": 844
   },
   "task-sheet": {
+    "width": 390,
+    "height": 844
+  },
+  "account": {
     "width": 390,
     "height": 844
   },

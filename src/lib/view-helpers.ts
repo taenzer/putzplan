@@ -1,5 +1,14 @@
 import { de } from "@/i18n/de";
+import type { Avatar } from "./avatar";
 import type { BlockView, ItemView, Person, RoundView } from "@/server/queries/household-view";
+
+/** Avatar of anyone who is not (or no longer) among the people: a neutral "?". */
+export const UNKNOWN_AVATAR: Avatar = { initial: "?", color: "#7d8b85", image: null };
+
+export function makeAvatarOf(people: Person[]) {
+  const avatars = new Map(people.map((p) => [p.userId, p.avatar]));
+  return (userId: string | null): Avatar => (userId ? avatars.get(userId) : undefined) ?? UNKNOWN_AVATAR;
+}
 
 export function makeNameOf(people: Person[]) {
   const names = new Map(people.map((p) => [p.userId, p.name]));

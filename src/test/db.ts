@@ -15,7 +15,7 @@ export async function resetDb(db: Db): Promise<void> {
     truncate table
       hint_dismissal, notification, comment, event, handover_item, handover,
       round_item, round_block, round_member, round, pause, task, block,
-      invite, membership, household, session, account, "verificationToken", "user"
+      invite, membership, household, session, account, "verificationToken", user_avatar, "user"
     restart identity cascade
   `);
 }

@@ -82,6 +82,7 @@ const SHOTS = {
     before: (page) => page.getByRole("button", { name: "Dusche", exact: false }).first().click(),
     capture: "screen",
   },
+  account: { path: "/account", capture: "screen" },
   members: {
     path: "/manage",
     before: (page) => page.getByRole("tab", { name: "Mitglieder" }).click(),

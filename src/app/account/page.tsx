@@ -4,16 +4,19 @@ import { appVersion } from "@/config/app";
 import { BackLink, Badge, ButtonLink, Card, Field, inputClass, PageTitle, SectionTitle } from "@/components/ui";
 import { de } from "@/i18n/de";
 import { getDb } from "@/server/db";
+import { loadProfile } from "@/server/queries/household-view";
 import { listHouseholdsForUser } from "@/server/services/households";
 import { requireUser } from "@/server/session";
 import { deleteAccountAction, switchHouseholdAction, updateDisplayNameAction } from "../actions";
 import { signOutAction } from "../login/actions";
+import { AvatarPicker } from "./avatar-picker";
 
 export const metadata: Metadata = { title: de.account.title };
 
 export default async function AccountPage() {
   const user = await requireUser("/account");
-  const households = await listHouseholdsForUser(getDb(), user.id);
+  const db = getDb();
+  const [households, profile] = await Promise.all([listHouseholdsForUser(db, user.id), loadProfile(db, user.id)]);
 
   return (
     <main className="mx-auto max-w-md px-4 py-8">
@@ -27,6 +30,12 @@ export default async function AccountPage() {
           </Field>
           <SubmitButton>{de.common.save}</SubmitButton>
         </ActionForm>
+      </Card>
+
+      <SectionTitle>{de.account.avatarTitle}</SectionTitle>
+      <Card>
+        <p className="mb-4 text-sm text-muted">{de.account.avatarIntro}</p>
+        <AvatarPicker avatar={profile.avatar} color={profile.avatarColor} hasImage={profile.hasImage} />
       </Card>
 
       <SectionTitle>{de.account.households}</SectionTitle>

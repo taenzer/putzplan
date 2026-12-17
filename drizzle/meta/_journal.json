@@ -36,6 +36,13 @@
       "when": 1797414798709,
       "tag": "0004_round_config_applied_at",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797522728721,
+      "tag": "0005_profile_avatar",
+      "breakpoints": true
     }
   ]
 }

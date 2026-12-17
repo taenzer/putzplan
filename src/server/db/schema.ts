@@ -1,6 +1,7 @@
 import {
   bigserial,
   boolean,
+  customType,
   date,
   index,
   integer,
@@ -33,6 +34,22 @@ export const users = pgTable("user", {
   image: text("image"),
   /** Set when the account was deleted; the row stays for history (anonymised). */
   deletedAt: ts("deleted_at"),
+  /** Chosen profile colour (a key of AVATAR_COLORS); null = derived from the id. */
+  avatarColor: text("avatar_color"),
+  /** Version of the uploaded profile picture (in its URL, for caching); null = none. */
+  avatarVersion: integer("avatar_version"),
+});
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+/** Uploaded profile pictures, apart from `user` so they are only loaded when shown. */
+export const userAvatars = pgTable("user_avatar", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  contentType: text("content_type").notNull(),
+  data: bytea("data").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const accounts = pgTable(

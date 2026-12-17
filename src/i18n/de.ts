@@ -401,6 +401,28 @@ export const de = {
     displayName: "Anzeigename",
     households: "Deine Haushalte",
     newHousehold: "Weiteren Haushalt anlegen",
+    avatarTitle: "Profilbild",
+    avatarIntro:
+      "So erkennen dich die anderen, zum Beispiel an Aufgaben, die du erledigt hast. Wähl eine Farbe oder lade ein Foto hoch.",
+    avatarColor: "Farbe",
+    avatarColorLabel: (color: string) => `Farbe ${color}`,
+    avatarColors: {
+      teal: "Petrol",
+      blue: "Blau",
+      indigo: "Indigo",
+      violet: "Violett",
+      pink: "Pink",
+      red: "Rot",
+      orange: "Orange",
+      green: "Grün",
+      brown: "Braun",
+      slate: "Schiefer",
+    },
+    avatarUpload: "Foto hochladen",
+    avatarChange: "Anderes Foto",
+    avatarRemove: "Foto entfernen",
+    avatarPhotoWins: "Solange ein Foto gesetzt ist, sehen die anderen das Foto statt der Farbe.",
+    avatarPreview: "Vorschau deines Profilbilds",
     deleteAccount: "Konto löschen",
     deleteConfirm: "Konto wirklich löschen? Deine Historie bleibt anonymisiert erhalten.",
     deleteInfo: "Deine Historie bleibt anonymisiert („Ehemaliges Mitglied“) erhalten.",
@@ -410,7 +432,7 @@ export const de = {
   help: {
     title: "Anleitung",
     intro:
-      "Hier siehst du in ein paar Minuten, wie der Putzplan funktioniert. Die Bilder zeigen eine Beispiel-WG mit Kim, Anna, Ben und Clara.",
+      "Hier siehst du in ein paar Minuten, wie der Putzplan funktioniert. Die Bilder zeigen eine Beispiel-WG mit Kim, Anna, Ben und Bea.",
     contents: "Inhalt",
     sections: [
       {
@@ -440,7 +462,7 @@ export const de = {
         title: "Fortschritt und Restzeit",
         paragraphs: [
           "Der große Balken zeigt, wie viele deiner Aufgaben schon erledigt sind. Gelb bedeutet: Jemand hat eine deiner Aufgaben beanstandet, sie ist wieder offen.",
-          "Die dünnen Linien darunter sind die anderen, jede mit ihrer Initiale. Wer alles geschafft hat, ist grün und steht an der Ziellinie rechts.",
+          "Die dünnen Linien darunter sind die anderen, jede mit ihrem Profilbild. Wer alles geschafft hat, hat eine grüne Linie und steht an der Ziellinie rechts.",
           "Oben rechts steht, wie lange die Runde noch läuft. Grün heißt: Es ist noch Zeit. Orange: weniger als drei Tage. Rot: Der letzte Tag läuft, dann zählt die Uhr die Stunden herunter.",
         ],
         tips: [],
@@ -455,7 +477,7 @@ export const de = {
         ],
         tips: [
           "Hinter dem ⓘ steht eine kurze Beschreibung, zum Beispiel womit man putzt.",
-          "Ein Kreis mit einem Buchstaben heißt: Jemand anderes hat das für dich erledigt.",
+          "Ein Profilbild statt eines Häkchens heißt: Jemand anderes hat das für dich erledigt.",
           "Sind alle Aufgaben eines Blocks erledigt, gibt es ein kleines „Super!“, und wenn du alles geschafft hast, eine Überraschung.",
         ],
         shots: [{ name: "card", alt: "Ein aufgeklappter Block mit offenen, erledigten und beanstandeten Aufgaben" }],
@@ -574,15 +596,17 @@ export const de = {
       },
       {
         id: "konto",
-        title: "Konto und mehrere Haushalte",
+        title: "Profilbild, Konto und mehrere Haushalte",
         paragraphs: [
-          "Oben rechts über das Personen-Symbol kommst du zu deinem Konto. Dort änderst du deinen Namen, legst einen weiteren Haushalt an oder meldest dich ab.",
+          "Oben rechts über dein Profilbild kommst du zu deinem Konto. Dort änderst du deinen Namen, legst einen weiteren Haushalt an oder meldest dich ab.",
+          "Unter „Profilbild“ wählst du eine Farbe oder lädst ein Foto hoch. So sehen die anderen sofort, wer etwas erledigt hat, auch wenn zwei mit dem gleichen Buchstaben anfangen, wie hier Ben und Bea.",
           "Bist du in mehreren Haushalten, wechselst du über die beiden Pfeile neben dem Haushaltsnamen.",
         ],
         tips: [
+          "Ein Foto wird automatisch quadratisch zugeschnitten. Solange eins gesetzt ist, sehen die anderen das Foto statt der Farbe.",
           "Auf dem Handy kannst du die App über das Browser-Menü mit „Zum Startbildschirm hinzufügen“ wie eine normale App öffnen.",
         ],
-        shots: [],
+        shots: [{ name: "account", alt: "Die Kontoseite mit der Auswahl von Farbe und Foto für das Profilbild" }],
       },
     ],
   },
@@ -592,6 +616,7 @@ export const de = {
     not_admin: "Das darf nur der Admin.",
     not_found: "Nicht gefunden.",
     invalid_input: "Bitte überprüfe deine Eingabe.",
+    invalid_image: "Das Bild konnte nicht verwendet werden. Bitte nimm ein JPG-, PNG- oder WebP-Bild.",
     round_not_active: "Diese Runde ist schon vorbei.",
     not_responsible: "Dafür bist du gerade nicht verantwortlich.",
     nothing_open: "Hier ist nichts mehr offen.",

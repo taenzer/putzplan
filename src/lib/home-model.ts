@@ -2,7 +2,8 @@ import { notificationText } from "@/components/inbox";
 import { de } from "@/i18n/de";
 import type { BlockView, HouseholdView, ItemView } from "@/server/queries/household-view";
 import { formatDateTime, formatShortDay, lastDayOf } from "./format";
-import { makeNameOf, splitRound } from "./view-helpers";
+import type { Avatar } from "./avatar";
+import { makeAvatarOf, makeNameOf, splitRound } from "./view-helpers";
 
 /**
  * Plain, serialisable data for the home screen's client components. Built on
@@ -17,8 +18,8 @@ export interface HomeItem {
   isLeaf: boolean;
   /** Leaves: who checked it off (user id), null while open. */
   completedBy: string | null;
-  /** Leaves checked off by someone: name and time for "erledigt von …". */
-  doneBy: { name: string; time: string } | null;
+  /** Leaves checked off by someone: name, time and avatar for "erledigt von …". */
+  doneBy: { name: string; time: string; avatar: Avatar } | null;
   /** Open again because of a complaint. */
   complained: boolean;
   /** Extra line, e.g. who it lies with if not with the block's holder. */
@@ -42,6 +43,7 @@ export interface HomeComment {
   id: string;
   authorId: string;
   author: string;
+  authorAvatar: Avatar;
   time: string;
   edited: boolean;
   text: string;
@@ -80,6 +82,7 @@ export interface HomeNotification {
 export interface HomePeer {
   userId: string;
   name: string;
+  avatar: Avatar;
   tasks: string[][];
 }
 
@@ -119,6 +122,7 @@ export function buildHomeRound(view: HouseholdView, now: Date): HomeRoundModel |
   const viewerId = view.viewerId;
   const tz = view.household.timezone;
   const nameOf = makeNameOf(view.people);
+  const avatarOf = makeAvatarOf(view.people);
   const { mine, others, looseItems } = splitRound(round, viewerId);
   const paused = new Set(round.pausedUserIds);
 
@@ -130,7 +134,7 @@ export function buildHomeRound(view: HouseholdView, now: Date): HomeRoundModel |
     completedBy: it.isLeaf && it.completedAt ? it.completedBy : null,
     doneBy:
       it.isLeaf && it.completedAt
-        ? { name: nameOf(it.completedBy), time: formatDateTime(it.completedAt, tz) }
+        ? { name: nameOf(it.completedBy), time: formatDateTime(it.completedAt, tz), avatar: avatarOf(it.completedBy) }
         : null,
     complained: it.complained,
     note:
@@ -188,6 +192,7 @@ export function buildHomeRound(view: HouseholdView, now: Date): HomeRoundModel |
         id: c.id,
         authorId: c.authorId,
         author: nameOf(c.authorId),
+        authorAvatar: avatarOf(c.authorId),
         time: formatDateTime(c.createdAt, tz),
         edited: c.editedAt !== null,
         text: c.text,
@@ -227,7 +232,7 @@ export function buildHomeRound(view: HouseholdView, now: Date): HomeRoundModel |
     others: others.map((b) => block(`other:${b.id}`, b, b.items)),
     peers: view.people
       .filter((p) => p.role !== null && p.userId !== viewerId)
-      .map((p) => ({ userId: p.userId, name: p.name, tasks: tasksOf(round.blocks, p.userId) }))
+      .map((p) => ({ userId: p.userId, name: p.name, avatar: p.avatar, tasks: tasksOf(round.blocks, p.userId) }))
       .filter((p) => p.tasks.length > 0),
   };
 }

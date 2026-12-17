@@ -5,6 +5,7 @@
  *
  *   DATABASE_URL=… npx vite-node --config vitest.config.ts scripts/help-screenshots/seed.ts
  *
+ * Its members are Kim, Anna, Ben and Bea (who share an initial with Ben).
  * The household has five past rounds and a running one in which the viewer
  * ("Kim", admin) has a block with a received handover, a complaint, help from
  * someone else, a fairness hint and comments. It prints the viewer's session
@@ -21,6 +22,7 @@ import { handOver } from "@/server/services/handovers";
 import {
   createHousehold,
   getOrCreateInvite,
+  setAvatarColor,
   joinHousehold,
   startPlan,
   updateSettings,
@@ -82,7 +84,7 @@ async function seed(db: Db, now: DateTime) {
   const kim = await createUser(db, "Kim");
   const anna = await createUser(db, "Anna");
   const ben = await createUser(db, "Ben");
-  const clara = await createUser(db, "Clara");
+  const bea = await createUser(db, "Bea");
   const household = await createHousehold(db, { userId: kim, name: "WG Lindenstraße", now: t0 });
   await updateSettings(db, {
     userId: kim,
@@ -97,7 +99,10 @@ async function seed(db: Db, now: DateTime) {
     now: t0,
   });
   const invite = await getOrCreateInvite(db, { userId: kim, householdId: household, now: t0 });
-  for (const user of [anna, ben, clara]) await joinHousehold(db, { userId: user, token: invite.token, now: t0 });
+  for (const user of [anna, ben, bea]) await joinHousehold(db, { userId: user, token: invite.token, now: t0 });
+  // Ben and Bea share an initial: their colours tell them apart.
+  const colors = [[kim, "teal"], [anna, "pink"], [ben, "orange"], [bea, "indigo"]] as const;
+  for (const [userId, color] of colors) await setAvatarColor(db, { userId, color });
 
   for (const b of BLOCKS) {
     const blockId = await createBlock(db, { userId: kim, householdId: household, name: b.name });
@@ -171,10 +176,10 @@ async function seed(db: Db, now: DateTime) {
     });
   }
 
-  // The others: Anna and Clara are well on their way, Ben is behind.
-  for (const user of [anna, ben, clara]) {
+  // The others: Anna and Bea are well on their way, Ben is behind.
+  for (const user of [anna, ben, bea]) {
     const leaves = (await leavesOf(round.id)).filter((l) => l.responsibleId === user && !l.completedAt);
-    const n = user === clara ? leaves.length : user === ben ? 1 : Math.max(0, leaves.length - 2);
+    const n = user === bea ? leaves.length : user === ben ? 1 : Math.max(0, leaves.length - 2);
     for (const leaf of leaves.slice(0, n)) await checkItem(db, { userId: user, itemId: leaf.id, now: at(35) });
   }
 

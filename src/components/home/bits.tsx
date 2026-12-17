@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { de } from "@/i18n/de";
+import type { Avatar } from "@/lib/avatar";
+import { AvatarCircle } from "../avatar";
 import { CloseIcon, CommentIcon } from "../icons";
 import { cx } from "../ui";
 
@@ -117,27 +119,36 @@ function CheckMark({ size }: { size: number }) {
 export type CheckState = "open" | "mine" | "other";
 
 const CIRCLE = {
-  lg: { box: "h-[26px] w-[26px] border-2", check: 16, initial: "text-[11px]" },
-  md: { box: "h-5 w-5 border-2", check: 12, initial: "text-[10px]" },
-  sm: { box: "h-[18px] w-[18px] border-[1.5px]", check: 11, initial: "text-[9px]" },
+  lg: { px: 26, box: "h-[26px] w-[26px] border-2", check: 16 },
+  md: { px: 20, box: "h-5 w-5 border-2", check: 12 },
+  sm: { px: 18, box: "h-[18px] w-[18px] border-[1.5px]", check: 11 },
 };
 
-/** Check circle of a leaf: open, checked by me, or checked by someone else (their initial). */
+/** Check circle of a leaf: open, checked by me, or checked by someone else (their avatar). */
 export function CheckCircle({
   state,
   size,
-  initial,
+  by,
   complained,
   burst,
 }: {
   state: CheckState;
   size: keyof typeof CIRCLE;
-  initial?: string;
+  /** Who checked it off, for "other". */
+  by?: Avatar;
   complained?: boolean;
   /** Changes on every check-off to replay the confetti. */
   burst?: number;
 }) {
   const s = CIRCLE[size];
+  if (state === "other" && by) {
+    return (
+      <span className={cx("relative flex shrink-0", !!burst && "check-pop")} key={burst}>
+        <AvatarCircle avatar={by} size={s.px} />
+        {burst ? <Confetti /> : null}
+      </span>
+    );
+  }
   return (
     <span
       className={cx(
@@ -151,7 +162,6 @@ export function CheckCircle({
       key={burst}
     >
       {state === "mine" && <CheckMark size={s.check} />}
-      {state === "other" && <span className={cx("font-extrabold", s.initial)}>{initial}</span>}
       {burst ? <Confetti /> : null}
     </span>
   );
