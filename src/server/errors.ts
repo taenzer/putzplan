@@ -7,6 +7,7 @@ export type ErrorCode =
   | "not_admin"
   | "not_found"
   | "invalid_input"
+  | "invalid_image"
   | "round_not_active"
   | "not_responsible"
   | "nothing_open"

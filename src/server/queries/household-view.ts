@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte } from "drizzle
 import { computeFairnessHint, containerDoer, type TaskOccurrence } from "@/domain/fairness";
 import { pausesOn } from "@/domain/plan";
 import { computeRecap, type Recap } from "@/domain/recap";
+import { defaultAvatarColor, isAvatarColor, makeAvatar, type Avatar } from "@/lib/avatar";
 import { localDate } from "@/domain/schedule";
 import type { Executor } from "../db";
 import {
@@ -17,6 +18,7 @@ import {
   users,
   type MemberRole,
 } from "../db/schema";
+import { AppError } from "../errors";
 import { listNotifications } from "../services/notifications";
 import { getHousehold } from "../services/households";
 import {
@@ -37,6 +39,7 @@ import {
 export interface Person {
   userId: string;
   name: string;
+  avatar: Avatar;
   /** Current role; null for former members. */
   role: MemberRole | null;
   joinedAt: Date;
@@ -50,6 +53,19 @@ export function displayName(user: { name: string | null; email: string | null; d
 }
 
 /** Everyone who ever belonged to the household; current members first, in join order. */
+/** The user's own name and avatar (top bar, account page). */
+export async function loadProfile(db: Executor, userId: string) {
+  const [user] = await db.select().from(users).where(eq(users.id, userId));
+  if (!user) throw new AppError("not_found");
+  const name = displayName(user);
+  return {
+    name,
+    avatar: makeAvatar({ ...user, name }),
+    avatarColor: isAvatarColor(user.avatarColor) ? user.avatarColor : defaultAvatarColor(user.id),
+    hasImage: user.avatarVersion !== null,
+  };
+}
+
 export async function loadPeople(db: Executor, householdId: string): Promise<Person[]> {
   const rows = await db
     .select({ membership: memberships, user: users })
@@ -62,9 +78,11 @@ export async function loadPeople(db: Executor, householdId: string): Promise<Per
     const current = membership.leftAt === null;
     const existing = people.get(user.id);
     if (existing && existing.role !== null) continue;
+    const name = displayName(user);
     people.set(user.id, {
       userId: user.id,
-      name: displayName(user),
+      name,
+      avatar: makeAvatar({ ...user, name }),
       role: current ? membership.role : null,
       joinedAt: membership.joinedAt,
     });

@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { IANAZone } from "luxon";
 import { firstRoundStartOptions, localDate, ROUND_LENGTHS_WEEKS } from "@/domain/schedule";
+import { AVATAR_MAX_BYTES, isAvatarColor, sniffImageType } from "@/lib/avatar";
 import type { Db, Executor } from "../db";
 import {
   accounts,
@@ -13,6 +14,7 @@ import {
   roundBlocks,
   roundItems,
   sessions,
+  userAvatars,
   users,
 } from "../db/schema";
 import { AppError, requireText } from "../errors";
@@ -336,9 +338,74 @@ export async function deleteAccount(db: Db, input: { userId: string; now?: Date 
     }
     await tx.delete(sessions).where(eq(sessions.userId, input.userId));
     await tx.delete(accounts).where(eq(accounts.userId, input.userId));
+    await tx.delete(userAvatars).where(eq(userAvatars.userId, input.userId));
     await tx
       .update(users)
-      .set({ name: null, email: null, image: null, emailVerified: null, deletedAt: now })
+      .set({
+        name: null,
+        email: null,
+        image: null,
+        emailVerified: null,
+        avatarColor: null,
+        avatarVersion: null,
+        deletedAt: now,
+      })
       .where(eq(users.id, input.userId));
   });
+}
+
+// ---------------------------------------------------------------------------
+// Profile picture and colour (SPEC §4)
+// ---------------------------------------------------------------------------
+
+export async function setAvatarColor(db: Db, input: { userId: string; color: string }) {
+  if (!isAvatarColor(input.color)) throw new AppError("invalid_input");
+  await db.update(users).set({ avatarColor: input.color }).where(eq(users.id, input.userId));
+}
+
+/** Stores an uploaded picture (JPEG, PNG or WebP, at most AVATAR_MAX_BYTES). */
+export async function setAvatarImage(db: Db, input: { userId: string; data: Uint8Array; now?: Date }) {
+  const contentType = sniffImageType(input.data);
+  if (!contentType || input.data.byteLength > AVATAR_MAX_BYTES) throw new AppError("invalid_image");
+  const now = input.now ?? new Date();
+  const data = Buffer.from(input.data);
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(userAvatars)
+      .values({ userId: input.userId, contentType, data, updatedAt: now })
+      .onConflictDoUpdate({ target: userAvatars.userId, set: { contentType, data, updatedAt: now } });
+    // A new version gives the picture a new URL, so caches show the new one.
+    await tx
+      .update(users)
+      .set({ avatarVersion: sql`coalesce(${users.avatarVersion}, 0) + 1` })
+      .where(eq(users.id, input.userId));
+  });
+}
+
+export async function removeAvatarImage(db: Db, input: { userId: string }) {
+  await db.transaction(async (tx) => {
+    await tx.delete(userAvatars).where(eq(userAvatars.userId, input.userId));
+    await tx.update(users).set({ avatarVersion: null }).where(eq(users.id, input.userId));
+  });
+}
+
+/**
+ * Someone's picture for the viewer: their own, or that of a person they share
+ * a household with (current or former member of one the viewer belongs to).
+ */
+export async function loadAvatarImage(db: Executor, input: { viewerId: string; userId: string }) {
+  if (input.viewerId !== input.userId) {
+    const viewerHouseholds = db
+      .select({ id: memberships.householdId })
+      .from(memberships)
+      .where(and(eq(memberships.userId, input.viewerId), isNull(memberships.leftAt)));
+    const [shared] = await db
+      .select({ id: memberships.id })
+      .from(memberships)
+      .where(and(eq(memberships.userId, input.userId), inArray(memberships.householdId, viewerHouseholds)))
+      .limit(1);
+    if (!shared) return null;
+  }
+  const [row] = await db.select().from(userAvatars).where(eq(userAvatars.userId, input.userId));
+  return row ?? null;
 }

@@ -1,3 +1,4 @@
+import { AvatarCircle } from "@/components/avatar";
 import { ActionForm, CopyButton, SubmitButton } from "@/components/forms";
 import { Badge, Card, Notice, SectionTitle } from "@/components/ui";
 import { de } from "@/i18n/de";
@@ -32,14 +33,15 @@ export function MembersPanel({
           const self = p.userId === viewerId;
           return (
             <li key={p.userId} className="px-4 py-3">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
+                <AvatarCircle avatar={p.avatar} size={30} />
                 <span className="min-w-0 flex-1 truncate font-medium">
                   {p.name} {self && <span className="font-normal text-muted">{de.members.you}</span>}
                 </span>
                 {p.role === "admin" && <Badge tone="accent">{de.members.admin}</Badge>}
               </div>
               {isAdmin && !self && (
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="mt-2 flex flex-wrap gap-2 pl-10">
                   <ActionForm action={transferAdminAction} className="space-y-1">
                     <input type="hidden" name="householdId" value={householdId} />
                     <input type="hidden" name="memberUserId" value={p.userId} />

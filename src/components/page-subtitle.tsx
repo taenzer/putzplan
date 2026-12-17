@@ -7,8 +7,10 @@ import { de } from "@/i18n/de";
 const TITLES: Record<string, string> = {
   "": de.nav.home,
   plan: de.nav.plan,
+  stats: de.nav.stats,
   manage: de.nav.manage,
   inbox: de.nav.inbox,
+  help: de.nav.help,
   handover: de.handover.title,
   reject: de.handover.rejectTitle,
   complain: de.complaint.title,

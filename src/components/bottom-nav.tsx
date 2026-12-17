@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { de } from "@/i18n/de";
-import { CalendarIcon, GearIcon, HomeIcon } from "./icons";
+import { CalendarIcon, ChartIcon, GearIcon, HomeIcon } from "./icons";
 import { cx } from "./ui";
 
 /** Sections of the active household (SPEC §15). */
@@ -12,6 +12,7 @@ export function BottomNav() {
   const items = [
     { href: "/", label: de.nav.home, icon: HomeIcon, exact: true },
     { href: "/plan", label: de.nav.plan, icon: CalendarIcon },
+    { href: "/stats", label: de.nav.stats, icon: ChartIcon },
     { href: "/manage", label: de.nav.manage, icon: GearIcon },
   ];
   return (

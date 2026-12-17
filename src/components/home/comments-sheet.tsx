@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { addCommentAction, deleteCommentAction, editCommentAction } from "@/app/(household)/actions";
 import { de } from "@/i18n/de";
+import { AvatarCircle } from "../avatar";
 import type { HomeBlock } from "@/lib/home-model";
 import { SendIcon } from "../icons";
 import { Sheet } from "../sheet";
@@ -79,15 +80,7 @@ export function CommentsSheet({
           const isEditing = editing?.id === c.id;
           return (
             <div key={c.id} className="flex gap-2.5">
-              <span
-                aria-hidden
-                className={cx(
-                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[13px] font-extrabold",
-                  mine ? "bg-accent-soft text-accent-strong" : "bg-surface-muted text-muted",
-                )}
-              >
-                {c.author.slice(0, 1).toUpperCase()}
-              </span>
+              <AvatarCircle avatar={c.authorAvatar} size={32} />
               <div className="min-w-0 flex-1">
                 <div className="flex min-h-5 flex-wrap items-center gap-x-1.5 text-[13px]">
                   <span className="font-bold">{c.author}</span>

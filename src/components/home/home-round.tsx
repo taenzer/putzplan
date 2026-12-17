@@ -9,7 +9,9 @@ import {
   toggleItemAction,
 } from "@/app/(household)/actions";
 import { de } from "@/i18n/de";
+import type { Avatar } from "@/lib/avatar";
 import type { HomeBlock, HomeIncoming, HomeItem, HomeNotification, HomeRoundModel } from "@/lib/home-model";
+import { AvatarCircle } from "../avatar";
 import { SwitchIcon } from "../icons";
 import { buttonClass, cx, Notice } from "../ui";
 import {
@@ -235,6 +237,7 @@ export function HomeRound({ model, notifications }: { model: HomeRoundModel; not
   const peers = model.peers.map((p) => ({
     userId: p.userId,
     name: p.name,
+    avatar: p.avatar,
     done: p.tasks.filter((ids) => ids.every(leafDone)).length,
     total: p.tasks.length,
   }));
@@ -278,7 +281,7 @@ export function HomeRound({ model, notifications }: { model: HomeRoundModel; not
             <CheckCircle
               state={state}
               size={size}
-              initial={leaf.doneBy?.name.slice(0, 1).toUpperCase()}
+              by={leaf.doneBy?.avatar}
               complained={s.complained}
               burst={bursts[leaf.id]}
             />
@@ -461,7 +464,7 @@ export function HomeRound({ model, notifications }: { model: HomeRoundModel; not
           <CheckCircle
             state={state}
             size="sm"
-            initial={leaf.doneBy?.name.slice(0, 1).toUpperCase()}
+            by={leaf.doneBy?.avatar}
             complained={s.complained}
             burst={bursts[leaf.id]}
           />
@@ -654,12 +657,12 @@ function ProgressBar({ done, flagged, total }: { done: number; flagged: number; 
 }
 
 /**
- * The others' progress under my bar: one 2px line each with a dot carrying
- * their initial at its tip; in the accent once they are through.
+ * The others' progress under my bar: one 2px line each with their avatar at
+ * its tip; the line in the accent once they are through.
  */
-function PeerBars({ peers }: { peers: { userId: string; name: string; done: number; total: number }[] }) {
+function PeerBars({ peers }: { peers: { userId: string; name: string; avatar: Avatar; done: number; total: number }[] }) {
   return (
-    <div role="group" aria-label={de.home.peersLabel} className="flex flex-col gap-[9px] px-[7px] pb-1.5">
+    <div role="group" aria-label={de.home.peersLabel} className="flex flex-col gap-[9px] px-2 pb-2">
       {peers.map((p) => {
         const pct = p.total ? (p.done / p.total) * 100 : 100;
         const finished = p.done === p.total;
@@ -674,15 +677,8 @@ function PeerBars({ peers }: { peers: { userId: string; name: string; done: numb
               className={cx("bar-fill absolute inset-y-0 left-0 rounded-[1px]", finished ? "bg-accent" : "bg-peer")}
               style={{ width: `${pct}%` }}
             />
-            <span
-              aria-hidden
-              className={cx(
-                "bar-fill absolute -top-1.5 -ml-[7px] flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] font-bold",
-                finished ? "bg-accent text-accent-contrast" : "bg-peer text-surface",
-              )}
-              style={{ left: `${pct}%` }}
-            >
-              {p.name.slice(0, 1).toUpperCase()}
+            <span className="bar-fill absolute -top-[7px] -ml-2 flex rounded-full ring-2 ring-surface" style={{ left: `${pct}%` }}>
+              <AvatarCircle avatar={p.avatar} size={16} />
             </span>
           </div>
         );

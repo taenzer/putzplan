@@ -36,9 +36,11 @@ export const de = {
   nav: {
     home: "Start",
     plan: "Plan",
+    stats: "Statistik",
     manage: "Verwalten",
     inbox: "Benachrichtigungen",
     account: "Konto",
+    help: "Anleitung",
     switchHousehold: "Haushalt wechseln",
   },
 
@@ -400,10 +402,290 @@ export const de = {
     displayName: "Anzeigename",
     households: "Deine Haushalte",
     newHousehold: "Weiteren Haushalt anlegen",
+    avatarTitle: "Profilbild",
+    avatarIntro:
+      "So erkennen dich die anderen, zum Beispiel an Aufgaben, die du erledigt hast. Wähl eine Farbe oder lade ein Foto hoch.",
+    avatarColor: "Farbe",
+    avatarColorLabel: (color: string) => `Farbe ${color}`,
+    avatarColors: {
+      teal: "Petrol",
+      blue: "Blau",
+      indigo: "Indigo",
+      violet: "Violett",
+      pink: "Pink",
+      red: "Rot",
+      orange: "Orange",
+      green: "Grün",
+      brown: "Braun",
+      slate: "Schiefer",
+    },
+    avatarUpload: "Foto hochladen",
+    avatarChange: "Anderes Foto",
+    avatarRemove: "Foto entfernen",
+    avatarPhotoWins: "Solange ein Foto gesetzt ist, sehen die anderen das Foto statt der Farbe.",
+    avatarPreview: "Vorschau deines Profilbilds",
     deleteAccount: "Konto löschen",
     deleteConfirm: "Konto wirklich löschen? Deine Historie bleibt anonymisiert erhalten.",
     deleteInfo: "Deine Historie bleibt anonymisiert („Ehemaliges Mitglied“) erhalten.",
     version: (version: string) => `Version ${version}`,
+  },
+
+  stats: {
+    title: "Statistik",
+    ranges: { last: "Letzte 4 Runden", all: "Insgesamt" },
+    rangeLabel: "Zeitraum",
+    period: (rounds: number, from: string, to: string) =>
+      `${rounds} abgeschlossene ${plural(rounds, "Runde", "Runden")}, ${from}–${to}`,
+    empty: "Noch keine Runde abgeschlossen. Die Statistik füllt sich, sobald die erste Runde vorbei ist.",
+    ranking: "Rangliste",
+    rankingHint: "Platziert nach Quote: wie viele der eigenen Aufgaben man selbst erledigt hat.",
+    place: (n: number) => `${n}.`,
+    podiumLabel: (place: number, name: string, rate: number) => `${place}. Platz: ${name}, ${rate} %`,
+    rate: (rate: number) => `${rate} %`,
+    doneOf: (done: number, assigned: number) => `${done} von ${assigned}`,
+    highlights: "Auszeichnungen",
+    mostHelp: "Meiste Hilfe",
+    mostHelpText: (n: number) => `${n} ${plural(n, "Aufgabe", "Aufgaben")} für andere erledigt`,
+    mostDone: "Am meisten geschafft",
+    mostDoneText: (n: number) => `${n} ${plural(n, "Aufgabe", "Aufgaben")} insgesamt erledigt`,
+    table: "Alle Zahlen",
+    tableHint: "Zum Seitwärts-Scrollen wischen.",
+    person: "Person",
+    you: "du",
+    notRanked: "–",
+    columns: {
+      rank: { short: "Platz", long: "Platzierung in der Rangliste" },
+      rate: {
+        short: "Quote",
+        long: "Selbst erledigte von zugewiesenen Aufgaben",
+      },
+      assigned: {
+        short: "Zugewiesen",
+        long: "Aufgaben, für die man am Rundenende verantwortlich war",
+      },
+      done: { short: "Erledigt", long: "Davon selbst erledigt" },
+      doneByOthers: {
+        short: "Von anderen",
+        long: "Davon hat jemand anderes erledigt",
+      },
+      expired: {
+        short: "Liegen geblieben",
+        long: "Davon bis zum Rundenende nicht erledigt",
+      },
+      helped: {
+        short: "Übernommen",
+        long: "Aufgaben anderer (oder ohne Verantwortliche), die man selbst erledigt hat",
+      },
+      complainedAbout: {
+        short: "Bemängelt",
+        long: "Eigene Häkchen, die jemand beanstandet hat",
+      },
+      complaintsFiled: {
+        short: "Beanstandet",
+        long: "Beanstandungen, die man selbst geschrieben hat",
+      },
+      handedOver: { short: "Abgegeben", long: "Übergaben an andere" },
+      received: { short: "Erhalten", long: "Übergaben von anderen bekommen" },
+      rejected: { short: "Zurückgewiesen", long: "Davon zurückgewiesen" },
+      comments: { short: "Kommentare", long: "Geschriebene Kommentare" },
+      rounds: {
+        short: "Runden",
+        long: "Runden, in denen man dabei war (nicht pausiert)",
+      },
+    },
+    legend: "Was die Spalten bedeuten",
+  },
+
+  help: {
+    title: "Anleitung",
+    intro:
+      "Hier siehst du in ein paar Minuten, wie der Putzplan funktioniert. Die Bilder zeigen eine Beispiel-WG mit Kim, Anna, Ben und Bea.",
+    contents: "Inhalt",
+    sections: [
+      {
+        id: "idee",
+        title: "Die Idee",
+        paragraphs: [
+          "Alles, was im Haushalt zu tun ist, steckt in Blöcken wie „Küche“ oder „Bad“. Jeder Block besteht aus Aufgaben, manche davon haben noch Unteraufgaben.",
+          "Der Plan läuft in Runden, zum Beispiel jede Woche. Zu Beginn jeder Runde verteilt die App die Blöcke reihum: Jede Person bekommt etwa gleich viele, und einen Block bekommt, wer ihn am längsten nicht hatte.",
+          "Was am Ende einer Runde nicht abgehakt ist, verfällt. Es wird nichts in die nächste Runde mitgenommen.",
+        ],
+        tips: [
+          "Manche Aufgaben sind nur alle paar Runden dran, zum Beispiel „Kühlschrank auswischen“ alle vier Wochen. Dann tauchen sie auch nur dann auf.",
+        ],
+        shots: [],
+      },
+      {
+        id: "start",
+        title: "Die Startseite",
+        paragraphs: [
+          "Auf der Startseite findest du alles für die laufende Runde: oben deinen Fortschritt und die Restzeit, darunter neue Benachrichtigungen, dann deine eigenen Aufgaben und ganz unten die Blöcke der anderen.",
+        ],
+        tips: [],
+        shots: [{ name: "start", alt: "Die Startseite mit Fortschritt, Benachrichtigungen, eigenen Blöcken und den Blöcken der anderen" }],
+      },
+      {
+        id: "fortschritt",
+        title: "Fortschritt und Restzeit",
+        paragraphs: [
+          "Der große Balken zeigt, wie viele deiner Aufgaben schon erledigt sind. Gelb bedeutet: Jemand hat eine deiner Aufgaben beanstandet, sie ist wieder offen.",
+          "Die dünnen Linien darunter sind die anderen, jede mit ihrem Profilbild. Wer alles geschafft hat, hat eine grüne Linie und steht an der Ziellinie rechts.",
+          "Oben rechts steht, wie lange die Runde noch läuft. Grün heißt: Es ist noch Zeit. Orange: weniger als drei Tage. Rot: Der letzte Tag läuft, dann zählt die Uhr die Stunden herunter.",
+        ],
+        tips: [],
+        shots: [{ name: "progress", alt: "Fortschrittsbalken mit den Linien der anderen und der Ziellinie" }],
+      },
+      {
+        id: "abhaken",
+        title: "Aufgaben abhaken",
+        paragraphs: [
+          "Tipp auf einen Block, um ihn aufzuklappen. Tipp dann auf eine Aufgabe, um sie abzuhaken. Hast du dich vertippt, tipp einfach noch einmal: Dann ist sie wieder offen.",
+          "Hat eine Aufgabe Unteraufgaben, hakst du diese einzeln ab. Die Aufgabe ist fertig, wenn alle Unteraufgaben erledigt sind.",
+        ],
+        tips: [
+          "Hinter dem ⓘ steht eine kurze Beschreibung, zum Beispiel womit man putzt.",
+          "Ein Profilbild statt eines Häkchens heißt: Jemand anderes hat das für dich erledigt.",
+          "Sind alle Aufgaben eines Blocks erledigt, gibt es ein kleines „Super!“, und wenn du alles geschafft hast, eine Überraschung.",
+        ],
+        shots: [{ name: "card", alt: "Ein aufgeklappter Block mit offenen, erledigten und beanstandeten Aufgaben" }],
+      },
+      {
+        id: "mithelfen",
+        title: "Bei anderen mithelfen",
+        paragraphs: [
+          "Unter „Die anderen“ siehst du alle übrigen Blöcke. Klapp einen auf und hak ab, was du für jemand anderen erledigt hast. Das geht ohne Rückfrage, und die Person sieht, dass du es warst.",
+        ],
+        tips: ["Deine eigenen Häkchen kannst du bis zum Ende der Runde wieder zurücknehmen."],
+        shots: [{ name: "others", alt: "Die Blöcke der anderen, einer davon aufgeklappt" }],
+      },
+      {
+        id: "beanstanden",
+        title: "Beanstanden",
+        paragraphs: [
+          "Wurde etwas abgehakt, ist aber nicht richtig sauber? Tipp auf die erledigte Aufgabe einer anderen Person und schreib kurz, was fehlt. Die Aufgabe ist dann wieder offen, und die verantwortliche Person bekommt eine Benachrichtigung.",
+        ],
+        tips: ["Ohne Begründung geht es nicht, damit klar ist, was noch zu tun ist."],
+        shots: [{ name: "complaint", alt: "Das Fenster zum Beanstanden mit einem Feld für die Begründung" }],
+      },
+      {
+        id: "uebergeben",
+        title: "Übergeben und Zurückweisen",
+        paragraphs: [
+          "Du schaffst etwas nicht? Halte die Aufgabe gedrückt (am Computer: Rechtsklick), wähl eine Person aus und schreib kurz, warum. Hältst du den Kopf eines Blocks gedrückt, übergibst du den ganzen Block.",
+          "Wer etwas übergeben bekommt, sieht es oben im Block und kann es mit „Zurückweisen“ ablehnen. Dann geht es zurück.",
+        ],
+        tips: [
+          "Übergeben kann nur, wer gerade verantwortlich ist, und nur an jemanden, der in dieser Runde nicht pausiert.",
+        ],
+        shots: [{ name: "handover", alt: "Das Fenster zum Übergeben mit der Auswahl der Person und einer Begründung" }],
+      },
+      {
+        id: "fairness",
+        title: "Fairness-Hinweis",
+        paragraphs: [
+          "Hast du eine Aufgabe mehrmals hintereinander gemacht, schlägt dir die App vor, sie an jemanden abzugeben, der sie lange nicht hatte. Mit „Übertragen?“ öffnet sich die Übergabe schon ausgefüllt, mit „Ausblenden“ verschwindet der Hinweis für diese Runde.",
+        ],
+        tips: ["Den Hinweis siehst du im Bild bei „Aufgaben abhaken“ oben."],
+        shots: [],
+      },
+      {
+        id: "kommentare",
+        title: "Kommentare",
+        paragraphs: [
+          "Jeder Block hat pro Runde einen eigenen kleinen Chat. Tipp auf die Sprechblase am Block, um zu lesen oder zu schreiben, zum Beispiel „Der neue Reiniger steht im Regal“.",
+        ],
+        tips: ["Deine eigenen Kommentare kannst du bis zum Ende der Runde bearbeiten oder löschen."],
+        shots: [{ name: "comments", alt: "Die Kommentare zu einem Block" }],
+      },
+      {
+        id: "benachrichtigungen",
+        title: "Benachrichtigungen",
+        paragraphs: [
+          "Wenn dir jemand etwas übergibt, eine Übergabe zurückweist, etwas beanstandet oder eine neue Runde beginnt, steht das oben auf der Startseite.",
+          "Tipp auf eine Benachrichtigung, um direkt zum passenden Block zu springen. Wisch sie zur Seite, um sie zu entfernen.",
+        ],
+        tips: [],
+        shots: [{ name: "notifications", alt: "Zwei Benachrichtigungen: eine Übergabe und eine Beanstandung" }],
+      },
+      {
+        id: "plan",
+        title: "Der Plan",
+        paragraphs: [
+          "Unter „Plan“ siehst du, wer wann was macht: eine Zeile pro Runde, eine Spalte pro Person, du ganz links. Oben steht die laufende Runde, darunter die nächsten.",
+          "Die kommenden Runden sind eine Vorschau. Was wirklich dran ist, hängt davon ab, was bis dahin erledigt wird.",
+        ],
+        tips: [
+          "Zieh ganz oben weiter nach unten (am Computer: nach oben scrollen), um vergangene Runden zu sehen und was dort erledigt wurde.",
+        ],
+        shots: [{ name: "plan", alt: "Der Plan mit Runden als Zeilen und Personen als Spalten" }],
+      },
+      {
+        id: "statistik",
+        title: "Statistik",
+        paragraphs: [
+          "Unter „Statistik“ siehst du, wie es in den abgeschlossenen Runden gelaufen ist. Aufs Siegerpodest kommt, wer den größten Teil der eigenen Aufgaben selbst erledigt hat – nicht, wer am meisten gemacht hat. So hat auch eine Person mit wenig Aufgaben eine Chance.",
+          "Darunter stehen alle Zahlen pro Person: zugewiesen, erledigt, für andere übernommen, beanstandet, abgegeben, Kommentare und mehr. Was eine Spalte bedeutet, steht unter „Was die Spalten bedeuten“.",
+        ],
+        tips: ["Mit „Letzte 4 Runden“ siehst du, wer gerade gut dabei ist. Die laufende Runde zählt erst, wenn sie vorbei ist."],
+        shots: [{ name: "stats", alt: "Die Statistik mit Siegerpodest und Tabelle" }],
+      },
+      {
+        id: "pausieren",
+        title: "Pausieren",
+        paragraphs: [
+          "Du bist im Urlaub? Tipp im Plan auf deine Zelle in einer kommenden Runde und schalte „In dieser Runde pausieren“ ein. Du bekommst dann in dieser Runde keine Blöcke, kannst aber trotzdem mithelfen.",
+        ],
+        tips: [
+          "Für spontane Ausfälle in der laufenden Runde: Übergib deine Aufgaben.",
+          "Die Admin-Person kann auch andere oder den ganzen Haushalt pausieren.",
+        ],
+        shots: [{ name: "plan-sheet", alt: "Die Details einer kommenden Runde mit dem Schalter zum Pausieren" }],
+      },
+      {
+        id: "verwalten",
+        title: "Blöcke und Aufgaben verwalten",
+        paragraphs: [
+          "Unter „Verwalten“ sehen alle, welche Blöcke und Aufgaben es gibt. Ändern kann sie nur die Admin-Person.",
+          "Tipp auf eine Aufgabe, um Name, Beschreibung, Wiederholung und Unteraufgaben zu bearbeiten. Mit dem Plus unten rechts legst du neue Blöcke und Aufgaben an.",
+          "Änderungen gelten ab der nächsten Runde. Sollen sie sofort gelten, tipp auf „Jetzt übernehmen“.",
+        ],
+        tips: [
+          "Gedrückt halten und ziehen sortiert um, nach links wischen löscht, der Stift benennt um.",
+          "Unter „Einstellungen“ legt die Admin-Person fest, wie lang eine Runde ist und an welchem Wochentag sie beginnt.",
+        ],
+        shots: [
+          { name: "manage", alt: "Die Liste der Blöcke und Aufgaben unter „Verwalten“" },
+          { name: "task-sheet", alt: "Eine Aufgabe bearbeiten: Beschreibung, Wiederholung und Unteraufgaben" },
+        ],
+      },
+      {
+        id: "mitglieder",
+        title: "Mitglieder einladen",
+        paragraphs: [
+          "Unter „Verwalten“ → „Mitglieder“ steht der Einladungslink. Schick ihn zum Beispiel in den WG-Chat. Wer ihn öffnet und sich anmeldet, ist dabei.",
+          "Neue Mitglieder bekommen ab der nächsten Runde Blöcke, mithelfen können sie sofort.",
+        ],
+        tips: [
+          "Der Link gilt sieben Tage und kann von mehreren Leuten benutzt werden. „Neuen Link erzeugen“ macht den alten ungültig.",
+          "Die Admin-Rolle kann an jemand anderen weitergegeben werden.",
+        ],
+        shots: [{ name: "members", alt: "Die Mitgliederliste mit dem Einladungslink" }],
+      },
+      {
+        id: "konto",
+        title: "Profilbild, Konto und mehrere Haushalte",
+        paragraphs: [
+          "Oben rechts über dein Profilbild kommst du zu deinem Konto. Dort änderst du deinen Namen, legst einen weiteren Haushalt an oder meldest dich ab.",
+          "Unter „Profilbild“ wählst du eine Farbe oder lädst ein Foto hoch. So sehen die anderen sofort, wer etwas erledigt hat, auch wenn zwei mit dem gleichen Buchstaben anfangen, wie hier Ben und Bea.",
+          "Bist du in mehreren Haushalten, wechselst du über die beiden Pfeile neben dem Haushaltsnamen.",
+        ],
+        tips: [
+          "Ein Foto wird automatisch quadratisch zugeschnitten. Solange eins gesetzt ist, sehen die anderen das Foto statt der Farbe.",
+          "Auf dem Handy kannst du die App über das Browser-Menü mit „Zum Startbildschirm hinzufügen“ wie eine normale App öffnen.",
+        ],
+        shots: [{ name: "account", alt: "Die Kontoseite mit der Auswahl von Farbe und Foto für das Profilbild" }],
+      },
+    ],
   },
 
   errors: {
@@ -411,6 +693,7 @@ export const de = {
     not_admin: "Das darf nur der Admin.",
     not_found: "Nicht gefunden.",
     invalid_input: "Bitte überprüfe deine Eingabe.",
+    invalid_image: "Das Bild konnte nicht verwendet werden. Bitte nimm ein JPG-, PNG- oder WebP-Bild.",
     round_not_active: "Diese Runde ist schon vorbei.",
     not_responsible: "Dafür bist du gerade nicht verantwortlich.",
     nothing_open: "Hier ist nichts mehr offen.",

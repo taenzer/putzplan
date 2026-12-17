@@ -1,4 +1,5 @@
 import { de } from "@/i18n/de";
+import type { Avatar } from "@/lib/avatar";
 import { formatDay, formatDayTile, formatMonth, isoDay, lastDayOf } from "@/lib/format";
 import type { Person, PlanBlockView, PlanPhase, PlanRoundView } from "@/server/queries/household-view";
 
@@ -40,7 +41,7 @@ export type PlanModel = {
   viewerId: string;
   isAdmin: boolean;
   /** Current members, the viewer first (named "Du"). */
-  people: { id: string; name: string; initial: string }[];
+  people: { id: string; name: string; avatar: Avatar }[];
   /** Names of former members, for blocks they held in past rounds. */
   formerNames: Record<string, string>;
   running: PlanRound | null;
@@ -82,7 +83,7 @@ export function planPeople(people: Person[], viewerId: string): Pick<PlanModel, 
     people: members.map((p) => ({
       id: p.userId,
       name: p.userId === viewerId ? de.plan.you : p.name,
-      initial: p.name.slice(0, 1).toUpperCase(),
+      avatar: p.avatar,
     })),
     formerNames: Object.fromEntries(people.filter((p) => p.role === null).map((p) => [p.userId, p.name])),
   };

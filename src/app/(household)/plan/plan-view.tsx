@@ -11,11 +11,13 @@ import {
   useTransition,
   type CSSProperties,
 } from "react";
+import { AvatarCircle } from "@/components/avatar";
 import { SheetHeader } from "@/components/home/bits";
 import { CheckIcon, ExpandIcon, PauseIcon, RefreshIcon } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
 import { cx } from "@/components/ui";
 import { de } from "@/i18n/de";
+import type { Avatar } from "@/lib/avatar";
 import type { PlanBlockView } from "@/server/queries/household-view";
 import { loadPastPlanRoundsAction, loadUpcomingPlanRoundsAction, setRoundPauseAction } from "../actions";
 import type { PlanModel, PlanRound, PlanRoundsChunk } from "./model";
@@ -51,7 +53,8 @@ const WHEEL_RESISTANCE = 0.35;
 /** A wheel gesture ends after this long without wheel events. */
 const WHEEL_IDLE_MS = 180;
 
-type Column = { id: string; name: string; initial: string };
+/** A member, or the column of blocks without a current member (no avatar). */
+type Column = { id: string; name: string; avatar: Avatar | null };
 /** Open sheet: one member's cell, or the pauses of a whole round. */
 type OpenSheet = { roundKey: string; columnId: string | null };
 type Direction = "past" | "upcoming";
@@ -339,7 +342,7 @@ export function PlanView({ model }: { model: PlanModel }) {
   const othersOf = (round: PlanRound) => round.blocks.filter((b) => b.userId === null || !current.has(b.userId));
   const columns: Column[] = [
     ...model.people,
-    ...(rounds.some((r) => othersOf(r).length > 0) ? [{ id: OTHERS, name: de.plan.others, initial: "?" }] : []),
+    ...(rounds.some((r) => othersOf(r).length > 0) ? [{ id: OTHERS, name: de.plan.others, avatar: null }] : []),
   ];
   const grid: CSSProperties = {
     gridTemplateColumns: `4.75rem repeat(${columns.length}, minmax(0, 1fr))`,
@@ -420,18 +423,20 @@ export function PlanView({ model }: { model: PlanModel }) {
             key={column.id}
             className="flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg bg-plan-date px-1 py-1"
           >
-            <span
-              className={cx(
-                "flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold",
-                column.id === model.viewerId
-                  ? "bg-accent text-accent-contrast"
-                  : column.id === OTHERS
-                    ? "bg-warn-soft text-warn"
-                    : "bg-surface-muted text-text",
-              )}
-            >
-              {column.initial}
-            </span>
+            {column.avatar ? (
+              <AvatarCircle
+                avatar={column.avatar}
+                size={24}
+                className={column.id === model.viewerId ? "ring-2 ring-accent ring-offset-1 ring-offset-plan-date" : undefined}
+              />
+            ) : (
+              <span
+                aria-hidden
+                className="flex h-6 w-6 items-center justify-center rounded-full bg-warn-soft text-[11px] font-bold text-warn"
+              >
+                ?
+              </span>
+            )}
             <span
               className={cx(
                 "max-w-full truncate text-[11px] font-semibold",
