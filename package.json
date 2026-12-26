@@ -28,17 +28,17 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/luxon": "^3.7.6",
-    "@types/node": "^20",
-    "@types/nodemailer": "^8.0.2",
+    "@types/luxon": "3.7.6",
+    "@types/node": "20.19.43",
+    "@types/nodemailer": "8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "drizzle-kit": "^0.31.11",
-    "eslint": "^9",
+    "drizzle-kit": "0.31.11",
+    "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
-    "typescript": "^5",
-    "vitest": "^3.2.7"
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
   },
   "engines": {
     "node": ">=22"
